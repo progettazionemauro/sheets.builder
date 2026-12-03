@@ -588,6 +588,26 @@ def get_persistent_builder_state(slug, registry=None):
     }
 
 
+@app.get("/api/apps/home-list")
+def api_apps_home_list():
+    """List activated app names and slugs, never backend credentials."""
+    try:
+        apps = load_persistent_apps()["apps"]
+        listing = [
+            {
+                "slug": slug,
+                "name": str(config.get("projectName") or config.get("sheetName") or slug),
+            }
+            for slug, config in apps.items()
+            if isinstance(config, dict)
+        ]
+        response = jsonify({"ok": True, "apps": listing})
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    except (ValueError, KeyError, TypeError) as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
+
+
 @app.get("/api/configuration/<slug>")
 def api_persistent_configuration(slug):
     try:
@@ -665,7 +685,7 @@ def merge_persistent_preferences(current, proposed):
                 "auto", "string", "number",
                 "date_it", "datetime_it"
             ),
-            "displayType": ("text", "link", "image"),
+            "displayType": ("text", "link", "image", "geo"),
         }
 
         for key, values in allowed.items():
@@ -673,6 +693,13 @@ def merge_persistent_preferences(current, proposed):
                 if candidate[key] not in values:
                     raise ValueError("Invalid field preference")
                 field[key] = candidate[key]
+
+        # Technical integer key: field preferences are not user-configurable.
+        if (field.get("locked") is True and
+                field.get("computed") is True and
+                field.get("type") == "int"):
+            field["sortType"] = "number"
+            field["displayType"] = "text"
 
         boolean_keys = ["visibleInViewer"]
 
@@ -791,6 +818,23 @@ def render_persistent_application(slug, filename):
         )
 
         html = generator(project, schema)
+
+        # Track actual local app openings without mutating registries or GAS.
+        # Only the CRUD entrypoint records a visit; browsing the Viewer does not.
+        if filename == "index.html":
+            tracking_slug = json.dumps(slug).replace("<", "\\u003c")
+            tracking_js = (
+                "<script>(function(){try{"
+                "var k='DJUNGO_RECENT_APPS_V1';"
+                "var slug=" + tracking_slug + ";"
+                "var items=JSON.parse(localStorage.getItem(k)||'[]');"
+                "if(!Array.isArray(items))items=[];"
+                "items=[slug].concat(items.filter(function(x){return x!==slug;})).slice(0,20);"
+                "localStorage.setItem(k,JSON.stringify(items));"
+                "}catch(e){}})();</script>"
+            )
+            if "</body>" in html:
+                html = html.replace("</body>", tracking_js + "</body>", 1)
 
         response = Response(
             html,

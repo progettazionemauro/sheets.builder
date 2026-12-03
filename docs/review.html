@@ -158,6 +158,81 @@ a.button.secondary {
     .hidden {
   display: none;
 }
+  /* DJUNGO-F51-THEME-V1 */
+:root {
+  color-scheme: light;
+  --dj-ink: #20353d;
+  --dj-muted: #52666c;
+  --dj-petrol: #28545d;
+  --dj-petrol-hover: #1b424c;
+  --dj-rose: #755464;
+  --dj-paper: #f1f3f0;
+  --dj-surface: #ffffff;
+  --dj-border: #becdd0;
+  --dj-focus: #72969c;
+}
+body {
+  background: var(--dj-paper);
+  color: var(--dj-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  line-height: 1.5;
+}
+h1, h2, h3 { color: #23454e; letter-spacing: -.015em; }
+h1 { border-left: 4px solid var(--dj-rose); padding-left: 13px; }
+.muted, small { color: var(--dj-muted); }
+.card, .dj-recent-item, .dj-geo-panel {
+  border-color: var(--dj-border);
+}
+.card {
+  background: var(--dj-surface);
+  border-radius: 14px;
+  box-shadow: 0 3px 16px rgba(37, 61, 68, .035);
+}
+input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+  border-color: #aebfc2;
+  background-color: #fff;
+  color: var(--dj-ink);
+}
+input:focus-visible, textarea:focus-visible, select:focus-visible,
+button:focus-visible, a:focus-visible {
+  outline: 3px solid var(--dj-focus);
+  outline-offset: 2px;
+}
+button:not(:disabled), a.button, .djungo-topnav a {
+  transition: background-color .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+button, a.button {
+  background: var(--dj-petrol);
+  color: #fff;
+}
+button:not(:disabled):hover, a.button:hover {
+  background: var(--dj-petrol-hover);
+}
+button.secondary, a.button.secondary { background: #58767d; color: #fff; }
+button.secondary:not(:disabled):hover, a.button.secondary:hover { background: #3c6068; }
+a:not(.button):not(.djungo-topnav a) { color: #285866; }
+a:not(.button):not(.djungo-topnav a):hover { color: #704259; }
+.djungo-topnav a { background: #e5ecea; border-color: var(--dj-border); color: var(--dj-ink); }
+.djungo-topnav a:hover { background: #d4e2df; }
+.dj-recent-item { border-color: #cbd7d6; }
+th { background: #dce8e5; color: #24434b; }
+.readonly-cell { background: #eaf0ed; }
+.toolbar { background: var(--dj-paper); }
+.tabulator { border-color: var(--dj-border); }
+.tabulator .tabulator-header, .tabulator .tabulator-header .tabulator-col {
+  background: #dae8e5;
+  color: #22444c;
+  border-color: #c1d2d3;
+}
+.tabulator .tabulator-row.tabulator-row-even { background: #f3f7f5; }
+.tabulator .tabulator-row.tabulator-row-odd { background: #fff; }
+.dj-geo-panel { background: #fff; }
+/* DJUNGO-F51B-CONTRAST */
+/* Preserve explicit notice colors and Leaflet controls, markers and tile rendering. */
+@media (prefers-reduced-motion: reduce) {
+  button, a.button, .djungo-topnav a { transition: none; }
+}
+
   </style>
 </head>
 <body>
@@ -398,9 +473,13 @@ a.button.secondary {
       f.visibleInViewer = normalizeBool(f.visibleInViewer);
       const allowedSortTypes = ["auto", "string", "number", "date_it", "datetime_it"];
       f.sortType = allowedSortTypes.includes(f.sortType) ? f.sortType : "auto";
-      const allowedDisplayTypes = ["text", "link", "image"];
+      const allowedDisplayTypes = ["text", "link", "image", "geo"];
       f.displayType = allowedDisplayTypes.includes(f.displayType) ? f.displayType : "text";
       f.locked = normalizeBool(f.locked);
+      if (f.locked && f.computed && f.type === "int") {
+        f.sortType = "number";
+        f.displayType = "text";
+      }
       if (!Array.isArray(f.enumValues)) f.enumValues = [];
       return f;
     });
@@ -497,24 +576,27 @@ a.button.secondary {
           <span title="Detected from spreadsheet" data-i18n-title="review.detected_from_sheet">${escapeHtml(field.type)}</span>
         </td>
         <td>
-          <select data-key="sortType" data-index="${idx}">
-            ${[
-              ["auto", "Automatic", "review.sort_auto"],
-              ["string", "Text", "review.sort_text"],
-              ["number", "Number", "review.sort_number"],
-              ["date_it", "Italian date", "review.sort_italian_date"],
-              ["datetime_it", "Date/time", "review.sort_datetime"]
-            ].map(([value, label, key]) =>
-              `<option value="${value}" ${field.sortType === value ? "selected" : ""} data-i18n="${key}">${label}</option>`
-            ).join("")}
-          </select>
+          ${field.locked && field.computed && field.type === "int"
+            ? `<span class="readonly-cell" data-i18n="review.sort_number_fixed">Number (fixed)</span>`
+            : `<select data-key="sortType" data-index="${idx}">
+                ${[
+                  ["auto", "Automatic", "review.sort_auto"],
+                  ["string", "Text", "review.sort_text"],
+                  ["number", "Number", "review.sort_number"],
+                  ["date_it", "Italian date", "review.sort_italian_date"],
+                  ["datetime_it", "Date/time", "review.sort_datetime"]
+                ].map(([value, label, key]) =>
+                  `<option value="${value}" ${field.sortType === value ? "selected" : ""} data-i18n="${key}">${label}</option>`
+                ).join("")}
+              </select>`}
         </td>
         <td>
-          <select data-key="displayType" data-index="${idx}">
+          <select data-key="displayType" data-index="${idx}" ${field.locked && field.computed ? "disabled" : ""}>
             ${[
               ["text", "Text", "review.display_text"],
               ["link", "Link", "review.display_link"],
-              ["image", "Image", "review.display_image"]
+              ["image", "Image", "review.display_image"],
+              ["geo", "Geographic position", "review.display_geo"]
             ].map(([value, label, key]) =>
               `<option value="${value}" ${field.displayType === value ? "selected" : ""} data-i18n="${key}">${label}</option>`
             ).join("")}
@@ -735,7 +817,8 @@ a.button.secondary {
       const idx = Number(el.dataset.index);
       const field = builderState.fields[idx];
 
-      if (key === "type" || key === "name") {
+      if (key === "type" || key === "name" ||
+          (key === "displayType" && field.locked && field.computed)) {
         return;
       }
 

@@ -387,3 +387,33 @@ Protected runtime data and generated artifacts must not
 be overwritten by deployment.
 
 Production is excluded from the current release.
+
+## Release candidate — 2026-12-03 (F49–F51B)
+
+The local Builder release candidate includes the F49 geographic field
+(`displayType: geo`), F50 recently used persistent applications on the Home
+page and the approved F51B visual theme.
+
+F49.3C.3 integrates Photon address geocoding in both CRUD and Viewer.
+Valid decimal coordinates open directly in Leaflet without requesting Photon.
+Text addresses are queried only upon an explicit map request; multiple
+matches are presented for user selection. On failure, the external
+OpenStreetMap search remains available. The original Sheet value is not
+rewritten by map preview.
+
+GeoTest persistent-application personalization, CRUD geocoding and Viewer
+mapping were accepted in the local browser. Automated checks: 7 map UI,
+8 Photon adapter and 10 geocoder tests passed (25 in total). The generator
+was also checked for embedding the modules in both generated HTML pages.
+These are local acceptance results, not evidence of remote deployment.
+
+The authoritative GAS source remains in the Google Apps Script editor;
+`google/DjungoBackend.gs` is its manually synchronized, version-controlled
+local copy (1,554 lines on 2026-12-03). The active GAS deployment was
+reported as version 16, dated 2026-11-16; editor/deployment equivalence
+must not be inferred solely from the Git status.
+
+Release scope is Ubuntu -> GitHub -> Hetzner staging using the existing
+`checkpoint.sh` / `publish.sh` automation. Do not deploy GAS, runtime
+registries, generated artifacts or the postponed F52 Theme Studio feature.
+Run dry-runs and confirm the remote preflight before authorizing deployment.

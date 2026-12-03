@@ -105,6 +105,22 @@
       border-radius: 6px;
     }
 
+    .dj-recent-item {
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #e8e8e8;
+      padding: 12px 0;
+    }
+    .dj-recent-item:first-child { border-top: 0; }
+    .dj-recent-name { min-width: 0; overflow-wrap: anywhere; font-weight: bold; }
+    .dj-recent-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .dj-recent-actions a { white-space: nowrap; }
+    @media (max-width: 620px) {
+      .dj-recent-item { align-items: flex-start; flex-direction: column; }
+    }
+
     ul {
       margin: 8px 0 0 18px;
       color: #333;
@@ -116,6 +132,81 @@
         grid-template-columns: 1fr;
       }
     }
+  /* DJUNGO-F51-THEME-V1 */
+:root {
+  color-scheme: light;
+  --dj-ink: #20353d;
+  --dj-muted: #52666c;
+  --dj-petrol: #28545d;
+  --dj-petrol-hover: #1b424c;
+  --dj-rose: #755464;
+  --dj-paper: #f1f3f0;
+  --dj-surface: #ffffff;
+  --dj-border: #becdd0;
+  --dj-focus: #72969c;
+}
+body {
+  background: var(--dj-paper);
+  color: var(--dj-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  line-height: 1.5;
+}
+h1, h2, h3 { color: #23454e; letter-spacing: -.015em; }
+h1 { border-left: 4px solid var(--dj-rose); padding-left: 13px; }
+.muted, small { color: var(--dj-muted); }
+.card, .dj-recent-item, .dj-geo-panel {
+  border-color: var(--dj-border);
+}
+.card {
+  background: var(--dj-surface);
+  border-radius: 14px;
+  box-shadow: 0 3px 16px rgba(37, 61, 68, .035);
+}
+input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+  border-color: #aebfc2;
+  background-color: #fff;
+  color: var(--dj-ink);
+}
+input:focus-visible, textarea:focus-visible, select:focus-visible,
+button:focus-visible, a:focus-visible {
+  outline: 3px solid var(--dj-focus);
+  outline-offset: 2px;
+}
+button:not(:disabled), a.button, .djungo-topnav a {
+  transition: background-color .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+button, a.button {
+  background: var(--dj-petrol);
+  color: #fff;
+}
+button:not(:disabled):hover, a.button:hover {
+  background: var(--dj-petrol-hover);
+}
+button.secondary, a.button.secondary { background: #58767d; color: #fff; }
+button.secondary:not(:disabled):hover, a.button.secondary:hover { background: #3c6068; }
+a:not(.button):not(.djungo-topnav a) { color: #285866; }
+a:not(.button):not(.djungo-topnav a):hover { color: #704259; }
+.djungo-topnav a { background: #e5ecea; border-color: var(--dj-border); color: var(--dj-ink); }
+.djungo-topnav a:hover { background: #d4e2df; }
+.dj-recent-item { border-color: #cbd7d6; }
+th { background: #dce8e5; color: #24434b; }
+.readonly-cell { background: #eaf0ed; }
+.toolbar { background: var(--dj-paper); }
+.tabulator { border-color: var(--dj-border); }
+.tabulator .tabulator-header, .tabulator .tabulator-header .tabulator-col {
+  background: #dae8e5;
+  color: #22444c;
+  border-color: #c1d2d3;
+}
+.tabulator .tabulator-row.tabulator-row-even { background: #f3f7f5; }
+.tabulator .tabulator-row.tabulator-row-odd { background: #fff; }
+.dj-geo-panel { background: #fff; }
+/* DJUNGO-F51B-CONTRAST */
+/* Preserve explicit notice colors and Leaflet controls, markers and tile rendering. */
+@media (prefers-reduced-motion: reduce) {
+  button, a.button, .djungo-topnav a { transition: none; }
+}
+
   </style>
 </head>
 
@@ -126,6 +217,14 @@
     Choose the safest path for your current situation. Djungo can reopen the last app,
     connect an existing Apps Script backend, or build a new app from Google Sheets exports.
   </p>
+
+  <section class="card" id="djungoRecentApps" aria-labelledby="djungoRecentHeading">
+    <h2 id="djungoRecentHeading" data-i18n="generate.recent_apps">Recent applications</h2>
+    <p class="muted" data-i18n="generate.recent_apps_intro">Open an activated application directly, without importing the sheet again.</p>
+    <div id="djungoRecentList" aria-live="polite">
+      <p class="muted" data-i18n="generate.recent_loading">Loading applications...</p>
+    </div>
+  </section>
 
   <div class="card">
     <h2 data-i18n="generate.create_title">Create your application</h2>
@@ -894,6 +993,98 @@ chooseNewBtn.addEventListener("click", () => {
   });
   </script>
 
+
+<!-- F50: activated apps quick access (read-only metadata + browser history) -->
+<script>
+(function () {
+  "use strict";
+  const STORAGE_KEY = "DJUNGO_RECENT_APPS_V1";
+  const list = document.getElementById("djungoRecentList");
+  if (!list) return;
+
+  function t(key, fallback) {
+    const i18n = window.DjungoI18n;
+    return i18n ? i18n.t(key) : fallback;
+  }
+
+  function safeRecentSlugs() {
+    try {
+      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(value) ? value.filter(x => typeof x === "string") : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function link(labelKey, fallback, url, secondary) {
+    const a = document.createElement("a");
+    a.className = "button" + (secondary ? " secondary" : "");
+    a.href = url;
+    a.dataset.i18n = labelKey;
+    a.textContent = t(labelKey, fallback);
+    return a;
+  }
+
+  async function loadRecentApps() {
+    try {
+      const response = await fetch("/api/apps/home-list", {cache: "no-store"});
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      if (!data.ok || !Array.isArray(data.apps)) throw new Error("Invalid response");
+
+      // Only server-confirmed slugs can be linked; no guessed app names.
+      const available = new Map(data.apps.map(app => [app.slug, app]));
+      const recent = safeRecentSlugs().filter(slug => available.has(slug));
+      const fallback = [...data.apps].reverse().map(app => app.slug);
+      const slugs = [...new Set([...recent, ...fallback])].slice(0, 3);
+      list.replaceChildren();
+
+      if (!slugs.length) {
+        const msg = document.createElement("p");
+        msg.className = "muted";
+        msg.dataset.i18n = "generate.recent_none";
+        msg.textContent = t("generate.recent_none", "No activated apps yet.");
+        list.append(msg);
+      }
+
+      slugs.forEach(slug => {
+        const app = available.get(slug);
+        if (!app) return;
+        const item = document.createElement("div");
+        item.className = "dj-recent-item";
+        const name = document.createElement("span");
+        name.className = "dj-recent-name";
+        name.textContent = app.name || slug;
+
+        const actions = document.createElement("div");
+        actions.className = "dj-recent-actions";
+        const appLink = link("generate.recent_open", "Open", "/application/" + encodeURIComponent(slug) + "/index.html", false);
+        const editLink = link("generate.recent_customize", "Customize", "/review.html?persistentApp=" + encodeURIComponent(slug), true);
+        actions.append(appLink, editLink);
+        item.append(name, actions);
+        list.append(item);
+      });
+
+      if (window.DjungoI18n) {
+        window.DjungoI18n.ready.then(() => window.DjungoI18n.apply());
+      }
+    } catch (error) {
+      list.replaceChildren();
+      const msg = document.createElement("p");
+      msg.className = "muted";
+      msg.dataset.i18n = "generate.recent_unavailable";
+      msg.textContent = t("generate.recent_unavailable", "Recent applications are unavailable.");
+      list.append(msg);
+      if (window.DjungoI18n) {
+        window.DjungoI18n.ready.then(() => window.DjungoI18n.apply());
+      }
+      console.warn("Djungo recent apps:", error);
+    }
+  }
+
+  loadRecentApps();
+})();
+</script>
 
 <!-- UAT-F45: generate language selector -->
 <script src="/i18n/i18n.js"></script>

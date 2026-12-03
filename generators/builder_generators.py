@@ -4,6 +4,7 @@ import json
 import html
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Dict, List
 
 
@@ -77,13 +78,15 @@ def field_map_from_schema(fields_schema: Dict[str, Any]) -> List[FieldDef]:
                 formula_source=raw.get("formulaSource"),
                 formula_anchor_row=raw.get("formulaAnchorRow"),
                 formula_mode=raw.get("formulaMode"),
-                sort_type=raw.get("sortType", "auto")
-                    if raw.get("sortType") in
+                sort_type="number" if (raw.get("locked") and raw.get("computed")
+                    and raw.get("type") == "int") else (
+                    raw.get("sortType", "auto") if raw.get("sortType") in
                     ("auto", "string", "number", "date_it", "datetime_it")
-                    else "auto",
-                display_type=raw.get("displayType", "text")
-                    if raw.get("displayType") in ("text", "link", "image")
-                    else "text",
+                    else "auto"),
+                display_type="text" if (raw.get("locked") and raw.get("computed")
+                    and raw.get("type") == "int") else (
+                    raw.get("displayType", "text") if raw.get("displayType") in
+                    ("text", "link", "image", "geo") else "text"),
             )
         )
     return out
@@ -609,6 +612,19 @@ function jsonp_(cb, obj) {{
 # INDEX.HTML GENERATOR
 # ============================================================
 
+def _geo_help_translation(language: str) -> str:
+    """Legge il testo Geo dal dizionario i18n al momento della generazione.
+
+    L'HTML prodotto include i messaggi e non richiede i file JSON a runtime.
+    """
+    translation_path = (
+        Path(__file__).resolve().parent.parent / "docs" / "i18n" / f"{language}.json"
+    )
+    with translation_path.open("r", encoding="utf-8") as handle:
+        messages = json.load(handle)
+    return messages["crud.geo_format_help"]
+
+
 def _html_input_for_field(field: FieldDef, constraints: Dict[str, Any]) -> str:
     dom_id = slugify_for_dom(field.name)
     required_label = "required" if field.required else "optional"
@@ -640,13 +656,32 @@ def _html_input_for_field(field: FieldDef, constraints: Dict[str, Any]) -> str:
             f'</div>'
         )
 
+    geo_help = ""
+    geo_preview_action = ""
+    if field.display_type == "geo":
+        # F49.3A.4: i dizionari i18n sono la fonte unica delle istruzioni Geo.
+        # Il testo viene incorporato nell'HTML generato, che resta autonomo.
+        geo_it = escape_html(_geo_help_translation("it"))
+        geo_en = escape_html(_geo_help_translation("en"))
+        geo_help = f"""<details class="dj-geo-help">
+      <summary aria-label="Geo input help" title="Geo input help">ⓘ</summary>
+      <span data-geo-help-lang="it" hidden>{geo_it}</span>
+      <span data-geo-help-lang="en" hidden>{geo_en}</span>
+    </details>"""
+        geo_preview_action = (
+            f'<button type="button" class="secondary dj-geo-preview-trigger" '
+            f'data-dj-geo-preview-for="{dom_id}"></button>'
+        )
+
     placeholder = label
     if field.type == "date":
         placeholder = constraints.get(field.name, {}).get("format", "dd/mm/yyyy")
 
     return f'''
     <label for="{dom_id}">{label} <span class="muted">({required_label})</span></label>
+    {geo_help}
     <input id="{dom_id}" placeholder="{escape_html(placeholder)}" />
+    {geo_preview_action}
     {preview}'''.rstrip()
 
 
@@ -694,6 +729,81 @@ def _generate_record_fill_js(fields: List[FieldDef]) -> str:
 
 
 
+def _geo_embedded_assets() -> str:
+    """Embed independent source modules; hosted HTML has no relative asset dependency."""
+    geo_dir = Path(__file__).resolve().parent.parent / "docs" / "geo"
+    snippets = []
+    for module_name in ("position.js", "photon.js", "geocoder.js", "map_ui.js"):
+        source = (geo_dir / module_name).read_text(encoding="utf-8")
+        snippets.append("<script>\n" + source.replace("</script", "<\\/script") + "\n</script>")
+    return "".join(snippets)
+
+
+def _generate_crud_geo_js() -> str:
+    """Browser-only preview; never changes the stored geographic value."""
+    return r"""
+  // F49.3B.2: one reusable preview for any schema-marked Geo form field.
+  const djGeoLabels = __DJ_GEO_LABELS_JSON__;
+  const djGeoPanel = document.getElementById("djCrudGeoPanel");
+  const djGeoMapHost = document.getElementById("djCrudGeoMap");
+  const djGeoStatus = document.getElementById("djCrudGeoStatus");
+  const djGeoOSM = document.getElementById("djCrudGeoOSM");
+  let djGeoSelectedInput = null;
+  const djGeoUI = window.DjungoGeoMapUI.create({
+    mapHost: djGeoMapHost, status: djGeoStatus,
+    choices: document.getElementById("djCrudGeoChoices"), osm: djGeoOSM,
+    language: () => djungoHomeLanguage_()
+  });
+  function djGeoT_(key) {
+    const lang = djungoHomeLanguage_();
+    return djGeoLabels[lang]["crud.geo_preview_" + key];
+  }
+  function djGeoUpdateActions_() {
+    document.querySelectorAll("[data-dj-geo-preview-for]").forEach(button => {
+      button.textContent = djGeoT_("open");
+    });
+    document.getElementById("djCrudGeoClose").textContent = djGeoT_("close");
+    djGeoOSM.textContent = djGeoT_("osm");
+    djGeoOSM.title = djGeoT_("osm");
+    djGeoMapHost.setAttribute("aria-label", djGeoT_("map_label"));
+    // Language changes must not trigger another network search.
+  }
+  function djGeoRefreshPreview_() {
+    if (djGeoPanel.hidden || !djGeoSelectedInput) return;
+    const fieldLabel = djGeoSelectedInput.labels?.[0]?.textContent?.trim() || "";
+    document.getElementById("djCrudGeoTitle").textContent = fieldLabel;
+    djGeoUI.open(djGeoSelectedInput.value);
+  }
+  document.querySelectorAll("[data-dj-geo-preview-for]").forEach(button => {
+    const input = document.getElementById(button.dataset.djGeoPreviewFor);
+    if (!input) return;
+    button.addEventListener("click", () => {
+      djGeoSelectedInput = input;
+      djGeoPanel.hidden = false;
+      djGeoRefreshPreview_();
+    });
+    // Editing a value cancels the previous search. A new search requires the button.
+    input.addEventListener("input", () => {
+      if (djGeoSelectedInput === input) {
+        djGeoUI.cancel();
+        djGeoPanel.hidden = true;
+        djGeoSelectedInput = null;
+      }
+    });
+  });
+  document.getElementById("djCrudGeoClose").addEventListener("click", () => {
+    djGeoUI.cancel();
+    djGeoPanel.hidden = true;
+    djGeoSelectedInput = null;
+  });
+  window.addEventListener("djungo-language-changed", djGeoUpdateActions_);
+  window.addEventListener("storage", event => {
+    if (event.key === "DJUNGO_LANGUAGE") djGeoUpdateActions_();
+  });
+  djGeoUpdateActions_();
+"""
+
+
 def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str, Any]) -> str:
     fields = field_map_from_schema(fields_schema)
     constraints = constraints_from_schema(fields_schema)
@@ -708,12 +818,58 @@ def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str,
     fill_js = _generate_getbyid_fill_js(fields)
     record_fill_js = _generate_record_fill_js(fields)
 
+    # F49.3B.2: activate geographic resources only for editable Geo fields.
+    has_geo_form_fields = any(f.display_type == "geo" for f in form_fields(fields))
+    geo_head_assets = ""
+    geo_body_assets = ""
+    geo_preview_panel = ""
+    geo_crud_js = ""
+    geo_refresh_js = ""
+    if has_geo_form_fields:
+        geo_head_assets = (
+            '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" '
+            'integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">'
+        )
+        geo_body_assets = (
+            '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" '
+            'integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>'
+            + _geo_embedded_assets()
+        )
+        geo_preview_panel = """<section id="djCrudGeoPanel" class="dj-crud-geo-panel" hidden>
+      <div class="dj-crud-geo-header">
+        <strong id="djCrudGeoTitle"></strong>
+        <button id="djCrudGeoClose" type="button" class="secondary"></button>
+      </div>
+      <p id="djCrudGeoStatus" role="status" aria-live="polite"></p>
+      <div id="djCrudGeoChoices" class="dj-geo-choices" role="group"></div>
+      <div id="djCrudGeoMap" role="region" aria-label="Map preview" hidden></div>
+      <a id="djCrudGeoOSM" target="_blank" rel="noopener noreferrer" hidden></a>
+    </section>"""
+        translation_keys = (
+            "crud.geo_preview_open", "crud.geo_preview_close",
+            "crud.geo_preview_coords", "crud.geo_preview_address",
+            "crud.geo_preview_empty", "crud.geo_preview_invalid",
+            "crud.geo_preview_unavailable", "crud.geo_preview_osm",
+            "crud.geo_preview_help_label", "crud.geo_preview_map_label",
+        )
+        labels = {}
+        for language in ("it", "en"):
+            path = Path(__file__).resolve().parent.parent / "docs" / "i18n" / f"{language}.json"
+            with path.open("r", encoding="utf-8") as handle:
+                translations = json.load(handle)
+            labels[language] = {key: translations[key] for key in translation_keys}
+        geo_crud_js = _generate_crud_geo_js().replace(
+            "__DJ_GEO_LABELS_JSON__", js_pretty(labels)
+        )
+        geo_refresh_js = "djGeoRefreshPreview_();"
+
     return f'''<!doctype html>
 <html lang="it">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{escape_html(project_name)}</title>
+  {geo_head_assets}
   <style>
     body {{ font-family: Arial, sans-serif; max-width: 1100px; margin: 28px auto; padding: 0 16px; }}
     h1 {{ margin: 0 0 6px; }}
@@ -728,6 +884,27 @@ def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str,
     button {{ padding:9px 12px; border:0; border-radius:8px; background:#111; color:#fff; cursor:pointer; font-weight:800; }}
     button.secondary {{ background:#666; }}
     button:disabled {{ opacity:.6; cursor:not-allowed; }}
+    .dj-geo-help {{ display:inline-block; margin:0 0 7px 4px; vertical-align:middle; }}
+    .dj-geo-help summary {{ display:inline-block; cursor:pointer; color:#1455a0;
+      font-weight:700; border:1px solid #9ab6cf; border-radius:50%;
+      padding:1px 6px; user-select:none; }}
+    .dj-geo-help[open] {{ display:block; margin:4px 0 10px; }}
+    .dj-geo-help[open] summary {{ display:inline-block; }}
+    .dj-geo-help span {{ display:block; max-width:650px; margin-top:7px; padding:9px;
+      border:1px solid #d1d5db; background:#f8fafc; border-radius:7px;
+      font-size:0.91em; font-weight:400; }}
+    .dj-geo-help [hidden] {{ display:none; }}
+    .dj-geo-preview-trigger {{ width:auto; margin:9px 0 0; }}
+    .dj-crud-geo-panel {{ border:1px solid #cbd5e1; border-radius:9px;
+      background:#fff; padding:12px; margin:12px 0; }}
+    .dj-crud-geo-panel[hidden], #djCrudGeoMap[hidden], #djCrudGeoOSM[hidden] {{ display:none; }}
+    .dj-crud-geo-header {{ display:flex; justify-content:space-between;
+      align-items:center; gap:12px; }}
+    #djCrudGeoMap {{ width:100%; height:310px; border-radius:7px; background:#eef2f5; }}
+    .dj-geo-choices {{ display:flex; flex-direction:column; gap:6px; margin:9px 0; }}
+    .dj-geo-choice {{ display:block; width:100%; text-align:left; padding:8px; cursor:pointer; }}
+    #djCrudGeoOSM {{ display:inline-block; margin-top:10px; }}
+    @media(max-width:600px) {{ #djCrudGeoMap {{ height:240px; }} }}
     .dj-image-preview {{
       width: 100%;
       max-width: 600px;
@@ -759,6 +936,81 @@ def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str,
     iframe {{ width:100%; height:720px; border:1px solid #ddd; border-radius:10px; background:#fff; }}
     small {{ display:block; margin-top:8px; color:#666; }}
     pre {{ background:#0b0b0b; color:#d6ffd6; border-radius:10px; padding:12px; overflow:auto; }}
+  /* DJUNGO-F51-THEME-V1 */
+:root {{
+  color-scheme: light;
+  --dj-ink: #20353d;
+  --dj-muted: #52666c;
+  --dj-petrol: #28545d;
+  --dj-petrol-hover: #1b424c;
+  --dj-rose: #755464;
+  --dj-paper: #f1f3f0;
+  --dj-surface: #ffffff;
+  --dj-border: #becdd0;
+  --dj-focus: #72969c;
+}}
+body {{
+  background: var(--dj-paper);
+  color: var(--dj-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  line-height: 1.5;
+}}
+h1, h2, h3 {{ color: #23454e; letter-spacing: -.015em; }}
+h1 {{ border-left: 4px solid var(--dj-rose); padding-left: 13px; }}
+.muted, small {{ color: var(--dj-muted); }}
+.card, .dj-recent-item, .dj-geo-panel {{
+  border-color: var(--dj-border);
+}}
+.card {{
+  background: var(--dj-surface);
+  border-radius: 14px;
+  box-shadow: 0 3px 16px rgba(37, 61, 68, .035);
+}}
+input:not([type="checkbox"]):not([type="radio"]), textarea, select {{
+  border-color: #aebfc2;
+  background-color: #fff;
+  color: var(--dj-ink);
+}}
+input:focus-visible, textarea:focus-visible, select:focus-visible,
+button:focus-visible, a:focus-visible {{
+  outline: 3px solid var(--dj-focus);
+  outline-offset: 2px;
+}}
+button:not(:disabled), a.button, .djungo-topnav a {{
+  transition: background-color .16s ease, box-shadow .16s ease, border-color .16s ease;
+}}
+button, a.button {{
+  background: var(--dj-petrol);
+  color: #fff;
+}}
+button:not(:disabled):hover, a.button:hover {{
+  background: var(--dj-petrol-hover);
+}}
+button.secondary, a.button.secondary {{ background: #58767d; color: #fff; }}
+button.secondary:not(:disabled):hover, a.button.secondary:hover {{ background: #3c6068; }}
+a:not(.button):not(.djungo-topnav a) {{ color: #285866; }}
+a:not(.button):not(.djungo-topnav a):hover {{ color: #704259; }}
+.djungo-topnav a {{ background: #e5ecea; border-color: var(--dj-border); color: var(--dj-ink); }}
+.djungo-topnav a:hover {{ background: #d4e2df; }}
+.dj-recent-item {{ border-color: #cbd7d6; }}
+th {{ background: #dce8e5; color: #24434b; }}
+.readonly-cell {{ background: #eaf0ed; }}
+.toolbar {{ background: var(--dj-paper); }}
+.tabulator {{ border-color: var(--dj-border); }}
+.tabulator .tabulator-header, .tabulator .tabulator-header .tabulator-col {{
+  background: #dae8e5;
+  color: #22444c;
+  border-color: #c1d2d3;
+}}
+.tabulator .tabulator-row.tabulator-row-even {{ background: #f3f7f5; }}
+.tabulator .tabulator-row.tabulator-row-odd {{ background: #fff; }}
+.dj-geo-panel {{ background: #fff; }}
+/* DJUNGO-F51B-CONTRAST */
+/* Preserve explicit notice colors and Leaflet controls, markers and tile rendering. */
+@media (prefers-reduced-motion: reduce) {{
+  button, a.button, .djungo-topnav a {{ transition: none; }}
+}}
+
   </style>
 </head>
 <body>
@@ -820,6 +1072,8 @@ def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str,
 
 {form_html}
 
+    {geo_preview_panel}
+
     <div style="margin:12px 0;">
       <label for="crud_id">Record ID</label>
       <input id="crud_id" type="text" readonly
@@ -872,6 +1126,7 @@ def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str,
   <pre id="out"></pre>
 </div>
 
+{geo_body_assets}
 <script>
   
   // UAT-F48E.A: Home Djungo e controllo modifiche CRUD.
@@ -901,6 +1156,24 @@ def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str,
       localStorage.getItem("DJUNGO_LANGUAGE") || navigator.language || "en";
     return String(saved).toLowerCase().startsWith("it") ? "it" : "en";
   }}
+  // F49.3A.2: localize help for every schema-driven geographic CRUD field.
+  function djungoUpdateGeoHelp_() {{
+    const lang = djungoHomeLanguage_();
+    document.querySelectorAll("[data-geo-help-lang]").forEach(el => {{
+      el.hidden = el.dataset.geoHelpLang !== lang;
+    }});
+    document.querySelectorAll(".dj-geo-help summary").forEach(el => {{
+      const message = djGeoLabels[lang]["crud.geo_preview_help_label"];
+      el.title = message;
+      el.setAttribute("aria-label", message);
+    }});
+  }}
+  {geo_crud_js}
+  djungoUpdateGeoHelp_();
+  window.addEventListener("djungo-language-changed", djungoUpdateGeoHelp_);
+  window.addEventListener("storage", event => {{
+    if (event.key === "DJUNGO_LANGUAGE") djungoUpdateGeoHelp_();
+  }});
   function djungoConfirmLeave_() {{
     const italian = djungoHomeLanguage_() === "it";
     if (typeof IS_BUSY !== "undefined" && IS_BUSY) {{
@@ -1308,6 +1581,7 @@ function clearEditForm() {{
 
   setFormMode("insert");
   refreshImagePreviews();
+  {geo_refresh_js}
 }}
 
 function populateForm(record) {{
@@ -1318,6 +1592,7 @@ function populateForm(record) {{
 
 {record_fill_js}
   refreshImagePreviews();
+  {geo_refresh_js}
   return true;
 }}
 
@@ -1541,6 +1816,39 @@ def generate_viewer_html(project_config: Dict[str, Any], fields_schema: Dict[str
     })
     enum_styles_js = _generate_viewer_enum_styles_js(fields)
 
+    # F49.3B.1: keep the generated Viewer self-contained across preview,
+    # persistent and hosted application paths. The tested parser is embedded,
+    # rather than referenced through a fragile relative URL.
+    has_geo_fields = any(f.display_type == "geo" for f in viewer_fields(fields))
+    geo_head_assets = ""
+    geo_body_assets = ""
+    geo_dialog_html = ""
+    if has_geo_fields:
+        geo_head_assets = (
+            '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" '
+            'integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">'
+        )
+        geo_body_assets = (
+            '<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" '
+            'integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>'
+            + _geo_embedded_assets()
+        )
+        geo_dialog_html = """<section id="djGeoDialog" class="dj-geo-dialog" role="dialog"
+      aria-modal="true" aria-label="Posizione geografica" hidden>
+      <div class="dj-geo-panel">
+        <div class="dj-geo-heading">
+          <strong id="djGeoTitle">Posizione geografica</strong>
+          <button type="button" id="djGeoClose" aria-label="Chiudi mappa">×</button>
+        </div>
+        <p id="djGeoValue"></p>
+        <p id="djGeoStatus" role="status" aria-live="polite"></p>
+        <div id="djGeoChoices" class="dj-geo-choices" role="group"></div>
+        <div id="djGeoMap" aria-label="Mappa geografica interattiva" hidden></div>
+        <p><a id="djGeoOSM" target="_blank" rel="noopener noreferrer">Apri su OpenStreetMap</a></p>
+        <p class="muted">Mappa: © contributori OpenStreetMap</p>
+      </div>
+    </section>"""
+
     has_record_id = any(f.name == "id" and f.type == "int" for f in fields)
     has_record_id_js = js_pretty(has_record_id)
 
@@ -1555,6 +1863,7 @@ def generate_viewer_html(project_config: Dict[str, Any], fields_schema: Dict[str
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{escape_html(entity_name)} Viewer</title>
   <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@6.4.0/dist/css/tabulator.min.css" rel="stylesheet">
+  {geo_head_assets}
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@6.4.0/dist/js/tabulator.min.js"></script>
   <style>
     body {{ font-family: Arial, sans-serif; margin: 12px; }}
@@ -1637,6 +1946,25 @@ def generate_viewer_html(project_config: Dict[str, Any], fields_schema: Dict[str
     .detail-field-label {{ font-size: 12px; font-weight: bold; color: #555; }}
     .detail-field-value {{ margin-top: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }}
 
+
+    /* F49.3B.1: one on-demand map; no Leaflet instance per table row. */
+    .dj-geo-cell {{ display:inline-flex; align-items:center; gap:7px; }}
+    .dj-geo-cell button {{ font:inherit; border:1px solid #cbd5e1; border-radius:5px;
+      padding:3px 7px; background:#fff; cursor:pointer; color:#155e75; }}
+    .dj-geo-dialog {{ position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,.55);
+      display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box; }}
+    .dj-geo-dialog[hidden] {{ display:none; }}
+    .dj-geo-panel {{ background:white; border-radius:10px; padding:15px; width:min(780px,100%);
+      max-height:90vh; overflow:auto; box-sizing:border-box; }}
+    .dj-geo-heading {{ display:flex; justify-content:space-between; align-items:center; }}
+    .dj-geo-heading button {{ cursor:pointer; font-size:24px; border:0; background:transparent; }}
+    #djGeoValue {{ overflow-wrap:anywhere; }}
+    #djGeoMap {{ width:100%; height:380px; border-radius:7px; background:#eef2f5; }}
+    #djGeoMap[hidden] {{ display:none; }}
+    .dj-geo-choices {{ display:flex; flex-direction:column; gap:6px; margin:9px 0; }}
+    .dj-geo-choice {{ display:block; width:100%; text-align:left; padding:8px; cursor:pointer; }}
+    @media(max-width:600px) {{ #djGeoMap {{ height:260px; }} }}
+
     /* UAT-F34: record currently being edited */
     .tabulator .tabulator-row.djungo-editing-row,
     .tabulator .tabulator-row.djungo-editing-row:hover {{
@@ -1645,6 +1973,81 @@ def generate_viewer_html(project_config: Dict[str, Any], fields_schema: Dict[str
       outline: 1px solid #d48a93;
       outline-offset: -1px;
     }}
+  /* DJUNGO-F51-THEME-V1 */
+:root {{
+  color-scheme: light;
+  --dj-ink: #20353d;
+  --dj-muted: #52666c;
+  --dj-petrol: #28545d;
+  --dj-petrol-hover: #1b424c;
+  --dj-rose: #755464;
+  --dj-paper: #f1f3f0;
+  --dj-surface: #ffffff;
+  --dj-border: #becdd0;
+  --dj-focus: #72969c;
+}}
+body {{
+  background: var(--dj-paper);
+  color: var(--dj-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  line-height: 1.5;
+}}
+h1, h2, h3 {{ color: #23454e; letter-spacing: -.015em; }}
+h1 {{ border-left: 4px solid var(--dj-rose); padding-left: 13px; }}
+.muted, small {{ color: var(--dj-muted); }}
+.card, .dj-recent-item, .dj-geo-panel {{
+  border-color: var(--dj-border);
+}}
+.card {{
+  background: var(--dj-surface);
+  border-radius: 14px;
+  box-shadow: 0 3px 16px rgba(37, 61, 68, .035);
+}}
+input:not([type="checkbox"]):not([type="radio"]), textarea, select {{
+  border-color: #aebfc2;
+  background-color: #fff;
+  color: var(--dj-ink);
+}}
+input:focus-visible, textarea:focus-visible, select:focus-visible,
+button:focus-visible, a:focus-visible {{
+  outline: 3px solid var(--dj-focus);
+  outline-offset: 2px;
+}}
+button:not(:disabled), a.button, .djungo-topnav a {{
+  transition: background-color .16s ease, box-shadow .16s ease, border-color .16s ease;
+}}
+button, a.button {{
+  background: var(--dj-petrol);
+  color: #fff;
+}}
+button:not(:disabled):hover, a.button:hover {{
+  background: var(--dj-petrol-hover);
+}}
+button.secondary, a.button.secondary {{ background: #58767d; color: #fff; }}
+button.secondary:not(:disabled):hover, a.button.secondary:hover {{ background: #3c6068; }}
+a:not(.button):not(.djungo-topnav a) {{ color: #285866; }}
+a:not(.button):not(.djungo-topnav a):hover {{ color: #704259; }}
+.djungo-topnav a {{ background: #e5ecea; border-color: var(--dj-border); color: var(--dj-ink); }}
+.djungo-topnav a:hover {{ background: #d4e2df; }}
+.dj-recent-item {{ border-color: #cbd7d6; }}
+th {{ background: #dce8e5; color: #24434b; }}
+.readonly-cell {{ background: #eaf0ed; }}
+.toolbar {{ background: var(--dj-paper); }}
+.tabulator {{ border-color: var(--dj-border); }}
+.tabulator .tabulator-header, .tabulator .tabulator-header .tabulator-col {{
+  background: #dae8e5;
+  color: #22444c;
+  border-color: #c1d2d3;
+}}
+.tabulator .tabulator-row.tabulator-row-even {{ background: #f3f7f5; }}
+.tabulator .tabulator-row.tabulator-row-odd {{ background: #fff; }}
+.dj-geo-panel {{ background: #fff; }}
+/* DJUNGO-F51B-CONTRAST */
+/* Preserve explicit notice colors and Leaflet controls, markers and tile rendering. */
+@media (prefers-reduced-motion: reduce) {{
+  button, a.button, .djungo-topnav a {{ transition: none; }}
+}}
+
   </style>
 </head>
 <body>
@@ -1674,6 +2077,8 @@ def generate_viewer_html(project_config: Dict[str, Any], fields_schema: Dict[str
   </div>
   <div id="status" class="muted" style="margin:6px 0;">Caricamento…</div>
   <div id="dataTable"></div>
+  {geo_dialog_html}
+  {geo_body_assets}
 
 <script>
   const qs = new URLSearchParams(location.search);
@@ -1761,36 +2166,118 @@ def generate_viewer_html(project_config: Dict[str, Any], fields_schema: Dict[str
     }}
   }}
 
+
+  // F49.3B.1: geographic data is derived only from schema displayType.
+  let djGeoFocusReturn = null;
+  const djGeoUI = document.getElementById("djGeoDialog")
+    ? window.DjungoGeoMapUI.create({{
+    mapHost: document.getElementById("djGeoMap"),
+    status: document.getElementById("djGeoStatus"),
+    choices: document.getElementById("djGeoChoices"),
+    osm: document.getElementById("djGeoOSM"),
+    language: () => localStorage.getItem("DJUNGO_LANGUAGE") === "en" ? "en" : "it"
+  }}) : null;
+
+  function djCloseGeoMap() {{
+    const dialog = document.getElementById("djGeoDialog");
+    if (!dialog) return;
+    djGeoUI.cancel();
+    dialog.hidden = true;
+    if (djGeoFocusReturn?.isConnected) djGeoFocusReturn.focus();
+  }}
+
+  function djOpenGeoMap(position, label) {{
+    const dialog = document.getElementById("djGeoDialog");
+    if (!dialog || (position.kind !== "coordinates" && position.kind !== "address")) return;
+    djGeoFocusReturn = document.activeElement;
+    document.getElementById("djGeoTitle").textContent = label;
+    document.getElementById("djGeoValue").textContent = position.value;
+    dialog.hidden = false;
+    document.getElementById("djGeoClose").focus();
+    djGeoUI.open(position.value);
+  }}
+
+  function renderGeoValue(header, value) {{
+    const span = document.createElement("span");
+    span.className = "dj-geo-cell";
+    const position = window.DjungoGeo?.parsePosition(value);
+    if (!position || position.kind === "empty" || position.kind === "invalid") {{
+      span.textContent = value;
+      return span;
+    }}
+    const label = document.createElement("span");
+    label.textContent = value;
+    span.appendChild(label);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Mappa";
+    button.addEventListener("click", () => djOpenGeoMap(position,
+      LABELS[resolveFieldKey(header)] || header));
+    span.appendChild(button);
+    return span;
+  }}
+
+  document.getElementById("djGeoClose")?.addEventListener("click", djCloseGeoMap);
+  document.getElementById("djGeoDialog")?.addEventListener("click", event => {{
+    if (event.target.id === "djGeoDialog") djCloseGeoMap();
+  }});
+  document.addEventListener("keydown", event => {{
+    if (event.key === "Escape" &&
+        !document.getElementById("djGeoDialog")?.hidden) djCloseGeoMap();
+  }});
+
   function renderDisplayValue(header, rawValue) {{
     const value = String(rawValue ?? "");
     const url = safeHttpUrl(value);
+    const preference = DISPLAY_CONFIG[resolveFieldKey(header)] || "text";
+    if (preference === "geo") return renderGeoValue(header, value);
 
-    if (url) {{
-      const parsed = new URL(url);
-      const isImage = /\\.(png|jpe?g|gif|webp|avif|svg)$/i.test(parsed.pathname);
+    const asText = () => {{
+      const span = document.createElement("span");
+      span.textContent = value;
+      return span;
+    }};
 
-      if (isImage) {{
-        const img = document.createElement("img");
-        img.src = url;
-        img.alt = "Immagine: " + header;
-        img.loading = "lazy";
-        img.style.maxWidth = "120px";
-        img.style.maxHeight = "80px";
-        img.style.objectFit = "contain";
-        return img;
-      }}
+    // Invalid/unsafe URLs are never turned into clickable links.
+    if (!url) return asText();
 
-      const link = document.createElement("a");
-      link.href = url;
-      link.textContent = "LINK";
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      return link;
+    const parsed = new URL(url);
+    const looksLikeImage = /\\.(png|jpe?g|gif|webp|avif|svg)$/i.test(parsed.pathname);
+    // Backward compatible: unconfigured fields retain the historic auto-detection.
+    const showImage = preference === "image" ||
+      (preference === "text" && looksLikeImage);
+    const showLink = preference === "link" ||
+      (preference === "text" && !looksLikeImage);
+
+    if (showImage) {{
+      const a = document.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.title = "Apri immagine";
+
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = "Immagine: " + header;
+      img.loading = "lazy";
+      img.style.maxWidth = "120px";
+      img.style.maxHeight = "80px";
+      img.style.objectFit = "contain";
+      a.appendChild(img);
+      return a;
     }}
 
-    const span = document.createElement("span");
-    span.textContent = value;
-    return span;
+    if (showLink) {{
+      const a = document.createElement("a");
+      a.href = url;
+      a.textContent = "LINK";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.title = url;
+      return a;
+    }}
+
+    return asText();
   }}
 
   function styleAttrForEnum(headerName, value) {{

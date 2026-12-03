@@ -433,3 +433,28 @@ sul solo Hetzner staging.
 Verificare commit e funzionamento remoto.
 
 Non utilizzare git add . o git reset --hard.
+
+## Release candidate 2026-12-03 — F49/F50/F51B
+
+- GeoTest personalization accepted in the persistent application.
+- F49.3C.3: Photon integrated in CRUD and Viewer; user selects among
+  ambiguous matches, Leaflet displays the chosen location and OSM remains
+  the fallback. Numeric coordinates never call Photon.
+- Unit tests: map UI 7/7, Photon 8/8, Geocoder 10/10; both generated
+  HTML pages contain the geographic modules.
+- F50 recent applications on Home approved; F51B colors approved.
+  Preserve current candidate-selection UI without cosmetic changes.
+- F52 Theme Studio postponed; exclude it from the release.
+- `checkpoint.sh --dry-run` recognizes 14 sources including
+  `docs/geo/{position,geocoder,photon,map_ui}.js`, the two i18n JSON
+  files and the three Geo test scripts.
+- The Google Apps Script editor is the sole source of truth.
+  `google/DjungoBackend.gs` is the manually aligned Git-tracked copy;
+  it is unchanged in the current Git working tree (1,554 lines).
+- Do not use the historical dated GAS snapshots for this release.
+- No Git checkpoint, push or Hetzner deployment has yet been reported
+  as completed for the present release candidate.
+- Preserve the automated checkpoint -> GitHub -> Hetzner staging flow.
+  Before `--run`, verify staging protection, secrets and the full diff.
+  `publish.sh` must reject all modifications under `google/*` on Hetzner.
+  Do not touch production or persistent runtime data.

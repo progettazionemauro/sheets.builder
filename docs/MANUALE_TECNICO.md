@@ -632,3 +632,32 @@ deployment controllato sul solo staging.
 
 Non modificare GAS remoto o produzione durante
 la presente sincronizzazione.
+
+## F49.3C.3 — GeoJSON / Photon / Leaflet (2026-12-03)
+
+The geographic feature is metadata-driven (`displayType: geo`).
+`docs/geo/position.js` distinguishes decimal geographic coordinates from
+text addresses. `docs/geo/photon.js` adapts Photon GeoJSON candidates,
+converting `[longitude, latitude]` to `{lat, lon}`.
+`docs/geo/geocoder.js` handles validation, candidates, absence of results
+and errors. `docs/geo/map_ui.js` implements the shared selection/map UI
+for CRUD and Viewer. Modules are embedded by
+`generators/builder_generators.py` in the generated application HTML.
+
+For valid numeric coordinates, Leaflet opens without a Photon request.
+For an address, Photon is requested only on explicit map opening.
+Ambiguous candidates remain selectable rather than silently choosing
+one; provider errors retain the external OpenStreetMap fallback.
+Previewing a position does not rewrite the original Sheet field.
+
+Local validation completed: 7 map UI tests, 8 Photon tests, 10 geocoder
+tests; Python syntax and generated CRUD/Viewer HTML checked; GeoTest
+CRUD and Viewer browser flows accepted. The existing map appearance and
+candidate options are frozen for this release.
+
+Release procedure: retain the original `checkpoint.sh` / `publish.sh`
+automated Ubuntu -> GitHub -> Hetzner staging flow. The GAS editor is
+authoritative; `google/DjungoBackend.gs` is a manually maintained Git
+copy only. No GAS file should be changed by staging deployment.
+Persistent data, generated artifacts and production are protected.
+F52 Theme Studio is deferred. This note does not certify remote staging.

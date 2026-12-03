@@ -23,7 +23,8 @@ allowed_source() {
         publish.sh|checkpoint.sh|\
         app/*.py|generators/*.py|pipeline/*.py|tools/*.py|\
         docs/app_ready.html|docs/builder.html|\
-        docs/generate.html|docs/review.html)
+        docs/generate.html|docs/review.html|\
+        docs/geo/*.js|docs/i18n/*.json|tests/test_geo_*.js)
             return 0 ;;
         *)
             return 1 ;;
