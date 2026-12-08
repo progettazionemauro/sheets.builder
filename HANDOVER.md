@@ -458,3 +458,16 @@ Non utilizzare git add . o git reset --hard.
   Before `--run`, verify staging protection, secrets and the full diff.
   `publish.sh` must reject all modifications under `google/*` on Hetzner.
   Do not touch production or persistent runtime data.
+
+## F57 — Completamento localizzazione IT/EN
+
+Data: 08/12/2026
+
+- Estesa la localizzazione italiano/inglese nelle pagine CRUD e Viewer generate.
+- Corrette etichette, notifiche operative e messaggi precedentemente in inglese.
+- Conservato il sistema di internazionalizzazione esistente.
+- Sorgenti aggiornati: generators/builder_generators.py,
+  docs/i18n/it.json e docs/i18n/en.json.
+- Verificati generazione HTML e sintassi JavaScript: F57 TESTS OK.
+- Nessuna modifica al backend GAS o ai registri operativi.
+- Collaudo funzionale IT/EN nel browser ancora da completare.

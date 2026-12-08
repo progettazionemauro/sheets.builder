@@ -804,6 +804,50 @@ def _generate_crud_geo_js() -> str:
 """
 
 
+
+# DJUNGO-F57-GENERATED-APP-I18N
+def _djungo_generated_app_i18n():
+    """Inline the existing IT/EN dictionaries: generated HTML stays portable."""
+    root = Path(__file__).resolve().parent.parent / "docs" / "i18n"
+    catalogs = {}
+    for language in ("it", "en"):
+        with (root / (language + ".json")).open(encoding="utf-8") as source:
+            catalogs[language] = json.load(source)
+    payload = json.dumps(catalogs, ensure_ascii=False).replace("</", "<\\/")
+    return """<script>
+(function () {
+  const catalogs = __CATALOGS__;
+  function language() {
+    let saved = "";
+    try { saved = localStorage.getItem("DJUNGO_LANGUAGE") || ""; } catch (_) {}
+    const candidate = saved || navigator.language || "en";
+    return String(candidate).toLowerCase().startsWith("it") ? "it" : "en";
+  }
+  window.djT_ = key => catalogs[language()]?.[key] ?? catalogs.en?.[key] ?? key;
+  function apply() {
+    document.documentElement.lang = language();
+    document.querySelectorAll("[data-f57-i18n]").forEach(el => {
+      el.textContent = window.djT_(el.dataset.f57I18n);
+    });
+    document.querySelectorAll("[data-f57-placeholder]").forEach(el => {
+      el.placeholder = window.djT_(el.dataset.f57Placeholder);
+    });
+    document.querySelectorAll("[data-f57-prefix]").forEach(el => {
+      const prefix = window.djT_(el.dataset.f57Prefix);
+      const value = el.dataset.f57Suffix || "";
+      el.textContent = prefix + (value ? " " + value : "");
+    });
+  }
+  window.djF57Apply_ = apply;
+  window.addEventListener("djungo-language-changed", apply);
+  window.addEventListener("storage", event => {
+    if (event.key === "DJUNGO_LANGUAGE") apply();
+  });
+  document.addEventListener("DOMContentLoaded", apply);
+})();
+</script>""".replace("__CATALOGS__", payload)
+
+
 def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str, Any]) -> str:
     fields = field_map_from_schema(fields_schema)
     constraints = constraints_from_schema(fields_schema)
@@ -863,6 +907,7 @@ def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str,
         )
         geo_refresh_js = "djGeoRefreshPreview_();"
 
+    locale_assets = _djungo_generated_app_i18n()
     return f'''<!doctype html>
 <html lang="it">
 <head>
@@ -1017,42 +1062,39 @@ th {{ background: #dce8e5; color: #24434b; }}
 
   <!-- UAT-F48E.A: Home Djungo, anche in modalità Preview -->
   <nav class="djungo-topnav" aria-label="Navigazione Djungo">
-    <a id="djungoHomeLink" href="/generate.html">&#8962; Home Djungo</a>
+    <a id="djungoHomeLink" data-f57-i18n="app.home" href="/generate.html">&#8962; Home Djungo</a>
     <span id="djungoTopnavRight"></span>
   </nav>
 
   <h1>{escape_html(project_name)} database</h1>
 
-<p id="appDescription" class="muted">
-  Manage records, update data and browse the current spreadsheet table.
-</p>
+<p id="appDescription" class="muted" data-f57-i18n="app.description">Manage records, update data and browse the current spreadsheet table.</p>
 
 <div id="previewModeNotice" class="card" hidden
      style="background:#fff8e1; border-color:#e5c76b;">
-  <strong>Preview mode — Read-only</strong>
+  <strong data-f57-i18n="preview_readonly">Preview mode — Read-only</strong>
   <p>
-    This is a preview of your application using imported spreadsheet data.
-    No changes are made to your original spreadsheet.
+    <span data-f57-i18n="app.preview_details">This is a preview of your application using imported spreadsheet data. No changes are made to your original spreadsheet.</span>
   </p>
   <small>
-    Editing and data persistence require an operational backend.
+    <span data-f57-i18n="app.preview_backend">Editing and data persistence require an operational backend.</span>
   </small>
   <div id="previewActions" class="actions">
     <button id="previewBackBtn" class="secondary" type="button">
-      Import another spreadsheet
+      <span data-f57-i18n="import_another">Import another spreadsheet</span>
     </button>
     <button id="previewCustomizeBtn" class="secondary" type="button">
-      Customize application
+      <span data-f57-i18n="customize">Customize application</span>
     </button>
     <button id="previewPublishBtn" type="button">
-      Activate application
+      <span data-f57-i18n="activate">Activate application</span>
     </button>
     <span id="previewActionStatus" class="muted"></span>
   </div>
 </div>
 
     <div id="debugPanel" class="card" style="display:none;">
-    <h3 style="margin:0 0 10px;">Developer tools</h3>
+    <h3 data-f57-i18n="app.developer_tools" style="margin:0 0 10px;">Developer tools</h3>
 
     <p class="muted">
       Technical checks for backend connection and schema validation.
@@ -1068,55 +1110,54 @@ th {{ background: #dce8e5; color: #24434b; }}
   </div>
 
   <div id="crudPanel" class="card">
-    <h3 style="margin:0 0 10px;">Insert ({escape_html(entity_name)})</h3>
+    <h3 style="margin:0 0 10px;"><span data-f57-i18n="app.insert_heading">Insert</span> ({escape_html(entity_name)})</h3>
 
 {form_html}
 
     {geo_preview_panel}
 
     <div style="margin:12px 0;">
-      <label for="crud_id">Record ID</label>
+      <label for="crud_id" data-f57-i18n="app.record_id">Record ID</label>
       <input id="crud_id" type="text" readonly
-             placeholder="Assigned automatically"
+             placeholder="Assigned automatically" data-f57-placeholder="app.record_id_placeholder"
              style="max-width:180px; background:#f1f5f9; cursor:default;" />
-      <small class="muted">Identificativo del record, non modificabile.</small>
+      <small class="muted" data-f57-i18n="app.record_id_help">Identificativo del record, non modificabile.</small>
     </div>
 
     <div class="actions">
-      <button id="insertBtn" type="button">Insert</button>
-      <button id="saveChangesBtn" type="button" hidden>Save changes</button>
-      <button id="deleteBtn" type="button" class="secondary" hidden>Delete</button>
-      <button id="cancelEditBtn" type="button" class="secondary" hidden>Annulla modifica</button>
+      <button id="insertBtn" data-f57-i18n="insert" type="button">Insert</button>
+      <button id="saveChangesBtn" data-f57-i18n="save_changes" type="button" hidden>Save changes</button>
+      <button id="deleteBtn" data-f57-i18n="delete" type="button" class="secondary" hidden>Delete</button>
+      <button id="cancelEditBtn" data-f57-i18n="cancel_edit" type="button" class="secondary" hidden>Annulla modifica</button>
       <span id="insertStatus" class="muted"></span>
       <span id="crudStatus" class="muted"></span>
     </div>
   </div>
 
   <div class="card">
- <h3 style="margin:0 0 10px;">Data viewer</h3>
+ <h3 style="margin:0 0 10px;" data-f57-i18n="data_viewer">Data viewer</h3>
 <p id="viewerDescription" class="muted">
-  Click a record in the table to load it into the form above.
-  You can then edit, save or delete the selected record.
+  <span data-f57-i18n="app.viewer_description">Click a record in the table to load it into the form above. You can then edit, save or delete the selected record.</span>
 </p>
 
 
 
 <iframe id="viewer" loading="lazy"></iframe>
     <div class="actions">
-      <span id="viewerCrudHint" class="muted">The viewer refreshes automatically after insert, update or delete.</span>
+      <span id="viewerCrudHint" class="muted" data-f57-i18n="app.viewer_refresh">The viewer refreshes automatically after insert, update or delete.</span>
     </div>
   </div>
   
 <div id="configurationPanel" class="card">
-  <h3 style="margin:0 0 10px;">Configuration</h3>
+  <h3 style="margin:0 0 10px;" data-f57-i18n="configuration">Configuration</h3>
 
   <p class="muted">
-    Need to change labels, visible columns or colors?
+    <span data-f57-i18n="app.config_description">Need to change labels, visible columns or colors?</span>
   </p>
 
   <div class="actions">
     <button id="customizeConfigBtn" type="button" class="secondary">
-      Customize application
+      <span data-f57-i18n="customize">Customize application</span>
     </button>
   </div>
 </div>
@@ -1127,6 +1168,7 @@ th {{ background: #dce8e5; color: #24434b; }}
 </div>
 
 {geo_body_assets}
+{locale_assets}
 <script>
   
   // UAT-F48E.A: Home Djungo e controllo modifiche CRUD.
@@ -1387,19 +1429,19 @@ async function call_(mode, params = {{}}, needsKey = false) {{
   document.getElementById("insertBtn").addEventListener("click", async () => {{
   const st = document.getElementById("insertStatus");
   try {{
-    setBusy(true, "Operation in progress. Please wait…");
-    setMsg(st, "Inserting…");
+    setBusy(true, djT_("app.operation_progress"));
+    setMsg(st, djT_("app.insert_progress"));
 
     const payload = {payload_js};
 
     const r = await call_("insert", payload, true);
 
     if (r.ok) {{
-      setMsg(st, `OK inserted id=${{r.id}}`, "ok");
+      setMsg(st, `${{djT_("app.insert_ok")}}${{r.id}}`, "ok");
       djungoMarkFormClean_();
       refreshViewerSoon();
     }} else {{
-      setMsg(st, "ERR: " + (r.error || "Unknown error"), "err");
+      setMsg(st, "ERR: " + (r.error || djT_("app.unknown_error")), "err");
     }}
 
   }} catch (e) {{
@@ -1415,22 +1457,22 @@ async function call_(mode, params = {{}}, needsKey = false) {{
       if (FORM_MODE !== "edit") return;
 
       const id = document.getElementById("crud_id").value.trim();
-      if (!/^[1-9][0-9]*$/.test(id)) throw new Error("Invalid record ID");
+      if (!/^[1-9][0-9]*$/.test(id)) throw new Error(djT_("app.invalid_id"));
 
-      setBusy(true, "Operation in progress. Please wait…");
-      setMsg(st, "Updating record…");
+      setBusy(true, djT_("app.operation_progress"));
+      setMsg(st, djT_("app.update_progress"));
 
       const payload = {payload_js};
       payload.id = id;
 
       const r = await call_("update", payload, true);
 
-      if (!r.ok) throw new Error(r.error || "Unknown error");
+      if (!r.ok) throw new Error(r.error || djT_("app.unknown_error"));
 
       clearEditForm();
       djungoMarkFormClean_();
 
-      setMsg(st, `OK updated id=${{id}}`, "ok");
+      setMsg(st, `${{djT_("app.update_ok")}}${{id}}`, "ok");
       refreshViewerSoon();
 
     }} catch (e) {{
@@ -1470,21 +1512,21 @@ async function call_(mode, params = {{}}, needsKey = false) {{
 
       const id = document.getElementById("crud_id").value.trim();
       if (!/^[1-9][0-9]*$/.test(id)) {{
-        throw new Error("Invalid record ID");
+        throw new Error(djT_("app.invalid_id"));
       }}
 
-      if (!confirm(`Delete record id=${{id}}?`)) return;
+      if (!confirm(`${{djT_("app.delete_confirm")}}${{id}}?`)) return;
 
-      setBusy(true, "Operation in progress. Please wait…");
-      setMsg(st, "Deleting record…");
+      setBusy(true, djT_("app.operation_progress"));
+      setMsg(st, djT_("app.delete_progress"));
 
       const r = await call_("delete", {{ id }}, true);
-      if (!r.ok) throw new Error(r.error || "Unknown error");
+      if (!r.ok) throw new Error(r.error || djT_("app.unknown_error"));
 
       clearEditForm();
       djungoMarkFormClean_();
 
-      setMsg(st, `OK deleted id=${{id}}`, "ok");
+      setMsg(st, `${{djT_("app.delete_ok")}}${{id}}`, "ok");
       refreshViewerSoon();
 
     }} catch (e) {{
@@ -1635,7 +1677,7 @@ if (PREVIEW_SESSION_ID) {{
     .addEventListener("click", () => {{
       if (!sessionStorage.getItem(previewKey)) {{
         setMsg(previewStatus,
-          "Preview session unavailable. Import the sheet again.",
+          djT_("app.preview_unavailable"),
           "err");
         return;
       }}
@@ -1671,15 +1713,15 @@ if (PREVIEW_SESSION_ID) {{
 
       if (!response.ok || !data.ok) {{
         throw new Error(
-          data.error || "Cannot check application status"
+          data.error || djT_("app.status_failed")
         );
       }}
 
       previewRegistered = data.registered === true;
 
       publishBtn.textContent = previewRegistered
-        ? "Open application"
-        : "Activate application";
+        ? djT_("open_application")
+        : djT_("activate");
 
       activationReady = true;
       publishBtn.disabled = false;
@@ -1694,7 +1736,7 @@ if (PREVIEW_SESSION_ID) {{
 
     if (
       !previewRegistered &&
-      !confirm("Activate the application and enable CRUD operations?")
+      !confirm(djT_("app.activation_confirm"))
     ) return;
 
     const buttons = document.querySelectorAll(
@@ -1707,8 +1749,8 @@ if (PREVIEW_SESSION_ID) {{
       setMsg(
         previewStatus,
         previewRegistered
-          ? "Opening application..."
-          : "Checking backend and activating..."
+          ? djT_("app.opening")
+          : djT_("app.activating")
       );
 
       const response = await fetch(
@@ -1720,7 +1762,7 @@ if (PREVIEW_SESSION_ID) {{
 
       if (!response.ok || !data.ok || !data.app_slug) {{
         throw new Error(
-          data.error || "Application activation failed"
+          data.error || djT_("app.activation_failed")
         );
       }}
 
@@ -1762,10 +1804,10 @@ if (PREVIEW_SESSION_ID) {{
   document.getElementById("previewModeNotice").hidden = false;
 
   document.getElementById("appDescription").textContent =
-    "Your generated application is ready to preview.";
+    djT_("app.preview_intro");
 
   document.getElementById("viewerDescription").textContent =
-    "Browse, search and filter your imported preview records.";
+    djT_("app.preview_viewer");
 }}
 
 loadViewer(false);
@@ -1856,6 +1898,7 @@ def generate_viewer_html(project_config: Dict[str, Any], fields_schema: Dict[str
     sheet_name = project_config["sheetName"]
     project_slug = project_config.get("projectSlug", "horror-movie")
 
+    locale_assets = _djungo_generated_app_i18n()
     return f'''<!doctype html>
 <html lang="it">
 <head>
@@ -2056,11 +2099,11 @@ th {{ background: #dce8e5; color: #24434b; }}
 
   <div class="toolbar">
     <div>
-      <label for="searchBox">Filtro testo</label>
-      <input id="searchBox" type="text" placeholder="Cerca..." />
+      <label for="searchBox" data-f57-i18n="app.viewer_filter">Filtro testo</label>
+      <input id="searchBox" type="text" placeholder="Cerca..." data-f57-placeholder="search" />
     </div>
     <div>
-      <label for="limitBox">Limite righe</label>
+      <label for="limitBox" data-f57-i18n="app.viewer_limit">Limite righe</label>
       <select id="limitBox">
         <option>20</option>
         <option selected>50</option>
@@ -2079,7 +2122,7 @@ th {{ background: #dce8e5; color: #24434b; }}
   <div id="dataTable"></div>
   {geo_dialog_html}
   {geo_body_assets}
-
+{locale_assets}
 <script>
   const qs = new URLSearchParams(location.search);
   const PERSISTENT_APP =
@@ -2536,7 +2579,7 @@ th {{ background: #dce8e5; color: #24434b; }}
     // GS-47: optional server pagination; the existing local Viewer stays intact.
     if (REMOTE_PAGINATION) {{
       if (!LAST_HEADERS.length) {{
-        status.textContent = "No headers loaded";
+        status.textContent = djT_("app.viewer_no_headers");
         return;
       }}
 
@@ -2550,7 +2593,7 @@ th {{ background: #dce8e5; color: #24434b; }}
             : DATA_TABLE.setPage(1);
 
           Promise.resolve(refresh).catch(function (error) {{
-            status.textContent = "Errore: " + error.message;
+            status.textContent = djT_("app.viewer_error") + ": " + error.message;
           }});
         }}, 300);
         return;
@@ -2617,14 +2660,14 @@ th {{ background: #dce8e5; color: #24434b; }}
           }}
           if (!Number.isInteger(Number(response.totalPages)) ||
               !Number.isInteger(Number(response.totalRows))) {{
-            throw new Error("GAS pagination not deployed: missing totals");
+            throw new Error(djT_("app.viewer_missing_totals"));
           }}
           LAST_HEADERS = response.headers || LAST_HEADERS;
           // UAT-F31: GAS v16 returns each sorted page reversed.
           // Restore the requested order without changing pagination.
           LAST_ROWS = (response.rows || []).slice().reverse();
           const total = Number(response.totalRows);
-          status.textContent = `${{total}} total records — page ${{page}} of ${{Math.max(1, Number(response.totalPages))}}`;
+          status.textContent = `${{total}} ${{djT_("app.viewer_total")}} ${{page}} ${{djT_("app.viewer_page_of")}} ${{Math.max(1, Number(response.totalPages))}}`;
           return {{
             last_page: Math.max(1, Number(response.totalPages)),
             last_row: total,
@@ -2651,7 +2694,7 @@ th {{ background: #dce8e5; color: #24434b; }}
     const search = document.getElementById("searchBox").value.trim().toLowerCase();
 
     if (!LAST_HEADERS.length) {{
-      status.textContent = "No data loaded";
+      status.textContent = djT_("app.viewer_no_data");
       return;
     }}
 
@@ -2706,7 +2749,7 @@ th {{ background: #dce8e5; color: #24434b; }}
 
     }}
 
-    status.textContent = `${{rows.length}} records loaded`;
+    status.textContent = `${{rows.length}} ${{djT_("app.viewer_loaded")}}`;
   }}
 
 
@@ -2727,9 +2770,9 @@ th {{ background: #dce8e5; color: #24434b; }}
         const notice = document.getElementById("previewNotice");
         notice.hidden = false;
         notice.textContent =
-          `Read-only preview: ${{LAST_ROWS.length}} of ` +
-          `${{resp.totalRows}} records. ` +
-          "Search and filters apply to preview records only.";
+          `${{djT_("app.viewer_preview_start")}} ${{LAST_ROWS.length}} ` +
+          `${{djT_("app.viewer_preview_middle")}} ${{resp.totalRows}} ` +
+          djT_("app.viewer_preview_end");
 
         renderTable();
         return;
@@ -2749,7 +2792,7 @@ th {{ background: #dce8e5; color: #24434b; }}
       );
 
       if (REMOTE_OVERRIDE === "1" && !supportsRemote) {{
-        throw new Error("GAS pagination not deployed: missing totals");
+        throw new Error(djT_("app.viewer_missing_totals"));
       }}
 
       REMOTE_PAGINATION =
@@ -2764,17 +2807,17 @@ th {{ background: #dce8e5; color: #24434b; }}
           'label[for="searchBox"]'
         );
         if (searchLabel)
-          searchLabel.textContent = "Ricerca su tutti i record";
+          searchLabel.textContent = djT_("app.viewer_search_all");
 
         const limitLabel = document.querySelector(
           'label[for="limitBox"]'
         );
         if (limitLabel)
-          limitLabel.textContent = "Righe per pagina";
+          limitLabel.textContent = djT_("app.viewer_rows");
       }}
 
       if (!resp || resp.ok !== true) {{
-        status.textContent = "Errore: " + (resp?.error || "risposta non valida");
+        status.textContent = djT_("app.viewer_error") + ": " + (resp?.error || djT_("app.viewer_invalid_response"));
         return;
       }}
 
@@ -2786,7 +2829,7 @@ th {{ background: #dce8e5; color: #24434b; }}
       renderTable();
 
     }} catch (e) {{
-      status.textContent = "Errore: " + e.message;
+      status.textContent = djT_("app.viewer_error") + ": " + e.message;
     }}
   }}
   
@@ -2798,9 +2841,9 @@ th {{ background: #dce8e5; color: #24434b; }}
 
   if (REMOTE_PAGINATION) {{
     const searchLabel = document.querySelector('label[for="searchBox"]');
-    if (searchLabel) searchLabel.textContent = "Ricerca su tutti i record";
+    if (searchLabel) searchLabel.textContent = djT_("app.viewer_search_all");
     const limitLabel = document.querySelector('label[for="limitBox"]');
-    if (limitLabel) limitLabel.textContent = "Righe per pagina";
+    if (limitLabel) limitLabel.textContent = djT_("app.viewer_rows");
   }}
   document.getElementById("searchBox").addEventListener("input", renderTable);
   document.getElementById("limitBox").value = URL_LIMIT;

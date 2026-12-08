@@ -661,3 +661,31 @@ authoritative; `google/DjungoBackend.gs` is a manually maintained Git
 copy only. No GAS file should be changed by staging deployment.
 Persistent data, generated artifacts and production are protected.
 F52 Theme Studio is deferred. This note does not certify remote staging.
+
+## F57 — Localizzazione applicazioni generate (IT/EN)
+
+Data: 08/12/2026
+
+La milestone F57 estende il sistema di internazionalizzazione
+delle applicazioni generate da Djungo Sheet Builder.
+
+Componenti interessati:
+- generators/builder_generators.py
+- docs/i18n/it.json
+- docs/i18n/en.json
+
+La localizzazione riguarda i testi del modulo CRUD, del Viewer,
+della Preview e i relativi messaggi operativi.
+
+La patch mantiene separati i dizionari linguistici e il generatore,
+senza introdurre modifiche al protocollo GAS, al routing persistente
+o ai dati applicativi.
+
+Verifiche effettuate:
+- applicazione della patch F57;
+- generazione index.html e viewer.html;
+- verifica della sintassi JavaScript;
+- test automatici F57 superati.
+
+Il collaudo funzionale nel browser rimane necessario prima
+di considerare completata la verifica dell'interfaccia.
