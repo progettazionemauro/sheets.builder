@@ -471,3 +471,16 @@ Data: 08/12/2026
 - Verificati generazione HTML e sintassi JavaScript: F57 TESTS OK.
 - Nessuna modifica al backend GAS o ai registri operativi.
 - Collaudo funzionale IT/EN nel browser ancora da completare.
+
+## F58 — Evoluzione controllata dello schema
+Data: 08/12/2026
+
+- Consentite estensioni additive delle enumerazioni e dei campi.
+- Conservate le personalizzazioni e i colori delle opzioni precedenti.
+- Mantenuti i blocchi per eliminazioni, rinominazioni,
+  riordinamenti e modifiche incompatibili.
+- Modificato esclusivamente server.py.
+- Nessuna modifica al backend GAS o ai registri operativi.
+- Test automatici F58 superati.
+- Collaudo locale confermato su SWOT: anni 2028–2029,
+  nuove colonne U–X, salvataggio e colori persistenti.

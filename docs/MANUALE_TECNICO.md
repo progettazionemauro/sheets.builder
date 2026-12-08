@@ -689,3 +689,34 @@ Verifiche effettuate:
 
 Il collaudo funzionale nel browser rimane necessario prima
 di considerare completata la verifica dell'interfaccia.
+
+## F58 — Evoluzione additiva dello schema persistente
+Data: 08/12/2026
+
+F58 introduce il riconoscimento delle modifiche additive
+durante la reimportazione di un Google Sheet già registrato.
+
+Sono ammesse:
+- aggiunta di valori alle enumerazioni;
+- aggiunta di nuove colonne compatibili.
+
+Restano bloccate:
+- eliminazione o rinomina di campi;
+- riordinamento dei campi preesistenti;
+- rimozione o riordinamento dei valori enumerati;
+- modifiche incompatibili ai tipi.
+
+Le preferenze precedenti vengono preservate, inclusi
+gli stili delle opzioni già esistenti.
+
+L'endpoint ordinario di personalizzazione mantiene
+i precedenti controlli strutturali.
+
+File sorgente modificato: server.py.
+Backend GAS e registri persistenti non modificati dalla patch.
+
+Verifiche:
+- DJUNGO_TEST_F58.py: tutti i test superati;
+- py_compile server.py: OK;
+- collaudo browser locale: OK;
+- persistenza delle personalizzazioni cromatiche: OK.

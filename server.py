@@ -497,6 +497,90 @@ def restore_all_sheet_preferences(state):
     )
 
 
+def prepare_additive_schema_evolution_(current, imported):
+    """Accept only appended fields and appended enum options from a fresh import.
+
+    Return a migrated copy of the saved state plus a copy of the fresh state
+    with reconciled per-option styles. No persistence or side effects here.
+    """
+    from copy import deepcopy
+
+    if not isinstance(current, dict) or not isinstance(imported, dict):
+        raise ValueError("Invalid schema evolution input")
+
+    old_fields = current.get("fields", [])
+    new_fields = imported.get("fields", [])
+    if not isinstance(old_fields, list) or not isinstance(new_fields, list):
+        raise ValueError("Invalid schema fields")
+    if any(not isinstance(f, dict) or not isinstance(f.get("name"), str)
+           for f in old_fields + new_fields):
+        raise ValueError("Invalid schema field definition")
+
+    old_names = [f["name"] for f in old_fields]
+    new_names = [f["name"] for f in new_fields]
+    if len(set(new_names)) != len(new_names) or len(set(old_names)) != len(old_names):
+        raise ValueError("Duplicate schema field names")
+    if new_names[:len(old_names)] != old_names:
+        raise ValueError(
+            "Spreadsheet columns removed, renamed or reordered. "
+            "Review the application structure first."
+        )
+
+    for original, incoming in zip(old_fields, new_fields):
+        for key in ("type", "computed", "locked"):
+            if original.get(key) != incoming.get(key):
+                raise ValueError(
+                    "Incompatible field definition: " + original["name"] + " (" + key + ")"
+                )
+
+    old_enums = current.get("enums", {})
+    fresh_enums = imported.get("enums", {})
+    if not isinstance(old_enums, dict) or not isinstance(fresh_enums, dict):
+        raise ValueError("Invalid enum definitions")
+    for key, old_values in old_enums.items():
+        new_values = fresh_enums.get(key)
+        if not isinstance(old_values, list) or not isinstance(new_values, list):
+            raise ValueError("Removed or invalid enumeration: " + key)
+        if new_values[:len(old_values)] != old_values:
+            raise ValueError(
+                "Enumeration values removed or reordered: " + key +
+                ". Review the application structure first."
+            )
+        if len(set(map(str, new_values))) != len(new_values):
+            raise ValueError("Duplicate enumeration values: " + key)
+
+    evolved = deepcopy(current)
+    proposal = deepcopy(imported)
+    evolved["fields"].extend(deepcopy(new_fields[len(old_fields):]))
+    evolved["enums"] = deepcopy(fresh_enums)
+
+    # Retain saved styling of existing choices. Incoming style for a newly
+    # introduced option is used if provided. Unknown options are ignored.
+    saved_styles = current.get("enumStyles", {}) or {}
+    fresh_styles = imported.get("enumStyles", {}) or {}
+    if not isinstance(saved_styles, dict) or not isinstance(fresh_styles, dict):
+        raise ValueError("Invalid enum styles")
+    combined_styles = {}
+    for field_name, options in fresh_enums.items():
+        if not isinstance(options, list):
+            raise ValueError("Invalid enum choices: " + field_name)
+        result = {}
+        from_saved = saved_styles.get(field_name, {}) or {}
+        from_fresh = fresh_styles.get(field_name, {}) or {}
+        if not isinstance(from_saved, dict) or not isinstance(from_fresh, dict):
+            raise ValueError("Invalid enum styles: " + field_name)
+        for option in options:
+            if option in from_saved:
+                result[option] = deepcopy(from_saved[option])
+            elif option in from_fresh:
+                result[option] = deepcopy(from_fresh[option])
+        if result:
+            combined_styles[field_name] = result
+    evolved["enumStyles"] = deepcopy(combined_styles)
+    proposal["enumStyles"] = deepcopy(combined_styles)
+    return evolved, proposal
+
+
 def prepare_preview_preferences(state):
     source = state["project"]["source"]
     registry = load_persistent_apps()
@@ -507,14 +591,14 @@ def prepare_preview_preferences(state):
             slug, registry=registry
         )
 
-        if current.get("enums", {}) != state.get("enums", {}):
-            raise ValueError(
-                "Spreadsheet enumerations have changed. "
-                "Review the application structure first."
-            )
+        # F58: only this freshly imported sheet may evolve its schema.
+        # Ordinary /api/configuration still uses the strict legacy merge.
+        evolved_current, state = prepare_additive_schema_evolution_(
+            current, state
+        )
 
         merged = merge_persistent_preferences(
-            current, state
+            evolved_current, state
         )
 
         project, schema = builder_state_to_runtime_data(
