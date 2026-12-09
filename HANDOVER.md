@@ -484,3 +484,27 @@ Data: 08/12/2026
 - Test automatici F58 superati.
 - Collaudo locale confermato su SWOT: anni 2028–2029,
   nuove colonne U–X, salvataggio e colori persistenti.
+
+## F59 — Importazione XLSX e compatibilità enum (09/12/2026)
+
+Baseline precedente: F58, commit 1903879.
+
+- Importazione XLSX-only: HTML non più obbligatorio.
+- Pipeline XLSX esistente conservata.
+- Enumerazioni ricavate dalle convalide del workbook.
+- Selezione delle schede XLSX tramite interfaccia F59.2.
+- Semplificazione della Home e delle opzioni avanzate.
+- Gestione delle applicazioni recenti con rimozione non distruttiva.
+- Correzione GAS UPDATE per VALUE_IN_LIST e VALUE_IN_RANGE.
+- Protezioni delle formule e dei valori non validi conservate.
+- GAS operativo aggiornato e UPDATE collaudato dall'utente.
+- F56 Personal non modificato; handover di raccordo trasmesso.
+
+Da confermare prima del rilascio: collaudo grafico completo del
+menu schede XLSX e verifica del perimetro di pubblicazione.
+
+File sorgenti interessati: server.py, docs/generate.html,
+docs/i18n/it.json, docs/i18n/en.json, google/DjungoBackend.gs.
+
+Esclusi dal rilascio: registri operativi, dati, HTML generati,
+backup, codice.gs e prototipi F56.

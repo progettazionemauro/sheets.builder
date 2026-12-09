@@ -720,3 +720,34 @@ Verifiche:
 - py_compile server.py: OK;
 - collaudo browser locale: OK;
 - persistenza delle personalizzazioni cromatiche: OK.
+
+## F59 — Importazione semplificata e convalide GAS
+
+La pipeline pipeline/build_schema_from_input.py supporta già
+l'importazione XLSX in assenza di HTML. L'arricchimento HTML
+rimane facoltativo e riguarda principalmente metadati visivi.
+
+L'endpoint /api/parse e la Home sono stati adattati per
+consentire l'importazione XLSX-only. L'interfaccia F59.2
+introduce la selezione delle schede del workbook e separa
+le opzioni avanzate dalla procedura ordinaria.
+
+Le enumerazioni sono vincoli strutturali: non dipendono
+dalla presenza di colori o dal file HTML.
+
+Nel backend google/DjungoBackend.gs, la funzione
+djungoUpdate_ riconosce VALUE_IN_RANGE e VALUE_IN_LIST.
+I valori estranei agli elenchi continuano a essere bloccati.
+Restano attive la protezione delle formule e la validazione
+preventiva delle modifiche.
+
+La gestione delle applicazioni recenti è non distruttiva:
+rimuovere una voce dalla Home non elimina l'applicazione
+persistente né i dati del Google Sheet.
+
+La sorgente autorevole GAS rimane l'editor Apps Script.
+Il backend operativo è stato aggiornato e l'UPDATE
+precedentemente bloccato è stato collaudato.
+
+Il Personal Deployment F56 rimane separato.
+Non sincronizzare registri operativi o file generati.

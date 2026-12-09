@@ -296,26 +296,26 @@ th { background: #dce8e5; color: #24434b; }
   <div id="newAppPanel" class="hidden">
     <div class="card">
       <h2 data-i18n="generate.export_title">1B. Build a new app from Google Sheets exports</h2>
-      <p class="muted">
-        <span data-i18n="generate.export_intro">Use this option when you are starting from source files. Required inputs are:</span>
-        <code>.xlsx</code>, <code>.html</code>, <span data-i18n="generate.export_and">and</span> <code data-i18n="generate.sheet_name_code">sheet name</code>.
-      </p>
+      <p class="muted" data-i18n="generate.export_intro">Carica un file XLSX e seleziona la scheda da importare. Il file HTML e facoltativo.</p>
 
       <div class="grid">
         <div>
           <label for="xlsxFile" data-i18n="generate.xlsx_file">Google Sheets export (.xlsx) *</label>
           <input id="xlsxFile" type="file" accept=".xlsx" />
         </div>
-        <div>
+        <details style="margin-top:8px;"><summary data-i18n="generate.optional_html_advanced">File HTML aggiuntivo (facoltativo)</summary>
+<div>
           <label for="htmlFile" data-i18n="generate.html_file">Google Sheets export (.html) *</label>
           <input id="htmlFile" type="file" accept=".html,text/html" />
         </div>
+</details>
       </div>
 
       <label for="sheetName" data-i18n="generate.sheet_name">Sheet name *</label>
-      <input id="sheetName" type="text" placeholder="E.g. HorrorMovie" data-i18n-placeholder="generate.sheet_name_example" />
+      <select id="sheetName" disabled><option value="">Carica prima un XLSX</option></select>
 
-      <p class="muted" data-i18n="generate.persistent_backend">
+      <details style="margin-top:12px;"><summary data-i18n="generate.google_advanced">Collegamento Google Sheets (avanzato, facoltativo)</summary>
+<p class="muted" data-i18n="generate.persistent_backend">
         Google Sheets persistent backend (optional).
         Enter both identifiers to connect this app to the shared GAS.
       </p>
@@ -326,6 +326,7 @@ th { background: #dce8e5; color: #24434b; }
       <label for="sheetIdInput" data-i18n="generate.gid">Sheet ID</label>
       <input id="sheetIdInput" type="text"
              placeholder="Numeric sheet ID (gid)" data-i18n-placeholder="generate.sheet_id_hint" />
+</details>
 
       <div class="actions">
         <button id="parserBtn" type="button" data-i18n="generate.start_parser">Start parser</button>
@@ -764,6 +765,12 @@ function hideAllChoicePanels() {
 chooseNewBtn.addEventListener("click", () => {
   hideAllChoicePanels();
   newAppPanel.classList.remove("hidden");
+
+  newAppPanel.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+
   updateDebug({
     stage: "choice-new-app"
   });
@@ -804,13 +811,65 @@ chooseNewBtn.addEventListener("click", () => {
     return url.toString();
   }
 
+  // F59.2 XLSX sheets picker: source workbook is uploaded only for tab discovery.
+  let djungoSheetRequestId = 0;
+  async function djungoLoadXlsxSheets() {
+    const requestId = ++djungoSheetRequestId;
+    const file = xlsxFile.files[0];
+    sheetName.replaceChildren();
+    sheetName.disabled = true;
+    const initial = document.createElement("option");
+    initial.value = "";
+    initial.textContent = file ? "Lettura schede..." : "Carica prima un XLSX";
+    sheetName.appendChild(initial);
+    if (!file) return;
+
+    const data = new FormData();
+    data.append("xlsx", file);
+    try {
+      const response = await fetch("/api/xlsx/sheets", {method: "POST", body: data});
+      const result = await response.json();
+      if (requestId !== djungoSheetRequestId) return;
+      if (!response.ok || !result.ok || !Array.isArray(result.sheets) || !result.sheets.length) {
+        throw new Error(result.error || "Impossibile leggere le schede XLSX.");
+      }
+      sheetName.replaceChildren();
+      for (const name of result.sheets) {
+        const option = document.createElement("option");
+        option.value = String(name);
+        option.textContent = String(name);
+        sheetName.appendChild(option);
+      }
+      sheetName.disabled = false;
+      if (result.sheets.length > 1) {
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Seleziona la scheda da importare";
+        sheetName.insertBefore(placeholder, sheetName.firstChild);
+        sheetName.value = "";
+      }
+      setStatus(parserStatus, result.sheets.length === 1
+        ? "Unica scheda selezionata automaticamente."
+        : "Seleziona una delle " + result.sheets.length + " schede disponibili.", "muted");
+    } catch (error) {
+      if (requestId !== djungoSheetRequestId) return;
+      sheetName.replaceChildren();
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "Schede non disponibili";
+      sheetName.appendChild(option);
+      setStatus(parserStatus, String(error.message || error), "err");
+    }
+  }
+  xlsxFile.addEventListener("change", djungoLoadXlsxSheets);
+
   parserBtn.addEventListener("click", async () => {
     const xlsx = xlsxFile.files[0];
     const html = htmlFile.files[0];
     const sheet = sheetName.value.trim();
 
-    if (!xlsx || !html || !sheet) {
-      setStatus(parserStatus, "Upload .xlsx, .html and fill sheet name.", "err");
+    if (!xlsx || !sheet) {
+      setStatus(parserStatus, "Select an XLSX file and a sheet name.", "err");
       return;
     }
 
@@ -820,7 +879,7 @@ chooseNewBtn.addEventListener("click", () => {
 
       const formData = new FormData();
       formData.append("xlsx", xlsx);
-      formData.append("html", html);
+      if (html) formData.append("html", html);
       formData.append("sheet_name", sheet);
 
       const resp = await fetch("/api/parse", {
@@ -998,7 +1057,9 @@ chooseNewBtn.addEventListener("click", () => {
 <script>
 (function () {
   "use strict";
+  // F59.2 RECENT_APPS_DISMISS: browser-only UI preferences; not app deletion.
   const STORAGE_KEY = "DJUNGO_RECENT_APPS_V1";
+  const HIDDEN_KEY = "DJUNGO_HIDDEN_RECENT_APPS_V1";
   const list = document.getElementById("djungoRecentList");
   if (!list) return;
 
@@ -1014,6 +1075,44 @@ chooseNewBtn.addEventListener("click", () => {
     } catch (_) {
       return [];
     }
+  }
+
+  function hiddenRecentSlugs() {
+    try {
+      const value = JSON.parse(localStorage.getItem(HIDDEN_KEY) || "[]");
+      return new Set(Array.isArray(value) ? value.filter(x => typeof x === "string") : []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function hideSlugs(slugs) {
+    const hidden = hiddenRecentSlugs();
+    slugs.forEach(slug => hidden.add(slug));
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify([...hidden]));
+    const keep = safeRecentSlugs().filter(slug => !hidden.has(slug));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(keep));
+  }
+
+  function addClearButton(allSlugs) {
+    let button = document.getElementById("djungoClearRecentBtn");
+    if (!button) {
+      button = document.createElement("button");
+      button.id = "djungoClearRecentBtn";
+      button.type = "button";
+      button.className = "secondary";
+      button.style.marginBottom = "12px";
+      button.dataset.i18n = "generate.recent_clear";
+      list.parentNode.insertBefore(button, list);
+    }
+    button.textContent = t("generate.recent_clear", "Svuota elenco");
+    button.hidden = allSlugs.length === 0;
+    button.onclick = () => {
+      if (!window.confirm(t("generate.recent_clear_confirm", "Vuoi svuotare l'elenco delle applicazioni recenti? Le applicazioni non verranno eliminate."))) return;
+      // Hide all available slugs, not only the first three: prevents fallback repopulation.
+      hideSlugs(allSlugs);
+      loadRecentApps();
+    };
   }
 
   function link(labelKey, fallback, url, secondary) {
@@ -1034,9 +1133,11 @@ chooseNewBtn.addEventListener("click", () => {
 
       // Only server-confirmed slugs can be linked; no guessed app names.
       const available = new Map(data.apps.map(app => [app.slug, app]));
-      const recent = safeRecentSlugs().filter(slug => available.has(slug));
-      const fallback = [...data.apps].reverse().map(app => app.slug);
+      const hidden = hiddenRecentSlugs();
+      const recent = safeRecentSlugs().filter(slug => available.has(slug) && !hidden.has(slug));
+      const fallback = [...data.apps].reverse().map(app => app.slug).filter(slug => !hidden.has(slug));
       const slugs = [...new Set([...recent, ...fallback])].slice(0, 3);
+      addClearButton(data.apps.map(app => app.slug));
       list.replaceChildren();
 
       if (!slugs.length) {
@@ -1060,7 +1161,17 @@ chooseNewBtn.addEventListener("click", () => {
         actions.className = "dj-recent-actions";
         const appLink = link("generate.recent_open", "Open", "/application/" + encodeURIComponent(slug) + "/index.html", false);
         const editLink = link("generate.recent_customize", "Customize", "/review.html?persistentApp=" + encodeURIComponent(slug), true);
-        actions.append(appLink, editLink);
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "secondary";
+        removeBtn.dataset.i18n = "generate.recent_remove";
+        removeBtn.textContent = t("generate.recent_remove", "Rimuovi");
+        removeBtn.setAttribute("aria-label", t("generate.recent_remove", "Rimuovi") + ": " + (app.name || slug));
+        removeBtn.addEventListener("click", () => {
+          hideSlugs([slug]);
+          loadRecentApps();
+        });
+        actions.append(appLink, editLink, removeBtn);
         item.append(name, actions);
         list.append(item);
       });

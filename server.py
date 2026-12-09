@@ -911,6 +911,10 @@ def render_persistent_application(slug, filename):
                 "<script>(function(){try{"
                 "var k='DJUNGO_RECENT_APPS_V1';"
                 "var slug=" + tracking_slug + ";"
+                # F59.2 RECENT_APPS_REOPEN: an explicitly reopened app becomes recent again.
+                "var hk='DJUNGO_HIDDEN_RECENT_APPS_V1';"
+                "var hidden=JSON.parse(localStorage.getItem(hk)||'[]');"
+                "if(Array.isArray(hidden)){localStorage.setItem(hk,JSON.stringify(hidden.filter(function(x){return x!==slug;})));}"
                 "var items=JSON.parse(localStorage.getItem(k)||'[]');"
                 "if(!Array.isArray(items))items=[];"
                 "items=[slug].concat(items.filter(function(x){return x!==slug;})).slice(0,20);"
@@ -1124,6 +1128,34 @@ def health():
 # ---------------------------------------------------------
 # PARSE INPUT FILES
 # ---------------------------------------------------------
+# F59.2 XLSX sheets endpoint: read only, no session or persistent registry mutation.
+@app.post("/api/xlsx/sheets")
+def api_xlsx_sheets():
+    from openpyxl import load_workbook
+    from zipfile import BadZipFile
+    from openpyxl.utils.exceptions import InvalidFileException
+
+    uploaded = request.files.get("xlsx")
+    if not uploaded or not (uploaded.filename or "").lower().endswith(".xlsx"):
+        return jsonify({"ok": False, "error": "Select an XLSX file."}), 400
+
+    if request.content_length and request.content_length > 25 * 1024 * 1024:
+        return jsonify({"ok": False, "error": "XLSX file exceeds the 25 MB limit."}), 413
+
+    workbook = None
+    try:
+        workbook = load_workbook(uploaded.stream, read_only=True, data_only=False)
+        names = list(workbook.sheetnames)
+        if not names:
+            return jsonify({"ok": False, "error": "No sheets found in XLSX."}), 400
+        return jsonify({"ok": True, "sheets": names})
+    except (BadZipFile, InvalidFileException, OSError, ValueError, KeyError) as exc:
+        return jsonify({"ok": False, "error": "Invalid XLSX: " + str(exc)}), 400
+    finally:
+        if workbook is not None:
+            workbook.close()
+
+
 @app.post("/api/parse")
 def api_parse():
     try:
@@ -1134,9 +1166,6 @@ def api_parse():
         if not xlsx_file:
             return jsonify({"ok": False, "error": "Missing xlsx file"}), 400
 
-        if not html_file:
-            return jsonify({"ok": False, "error": "Missing html file"}), 400
-
         if not sheet_name:
             return jsonify({"ok": False, "error": "Missing sheet_name"}), 400
 
@@ -1146,13 +1175,14 @@ def api_parse():
         input_dir.mkdir(parents=True, exist_ok=True)
 
         xlsx_name = secure_filename(xlsx_file.filename or "input.xlsx")
-        html_name = secure_filename(html_file.filename or "input.html")
+        html_name = secure_filename(html_file.filename or "input.html") if html_file else None
 
         xlsx_path = input_dir / xlsx_name
-        html_path = input_dir / html_name
+        html_path = input_dir / html_name if html_name else None
 
         xlsx_file.save(xlsx_path)
-        html_file.save(html_path)
+        if html_file:
+            html_file.save(html_path)
 
         builder_state, parsed_schema_path, builder_state_path = process_builder_input(
             session_dir=session_dir,
