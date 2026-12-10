@@ -508,3 +508,21 @@ docs/i18n/it.json, docs/i18n/en.json, google/DjungoBackend.gs.
 
 Esclusi dal rilascio: registri operativi, dati, HTML generati,
 backup, codice.gs e prototipi F56.
+
+## F60 — Versionamento controllato degli schemi (10/12/2026)
+
+Implementazione locale successiva al commit F59 3cdd62d.
+
+- F60.1: schema_revision_f60.py, confronto strutturale.
+- F60.2: f60_revision_core.py e integrazione server.py.
+- F60.3: conferma esplicita nella UI docs/review.html.
+- Modifiche additive: conservazione del percorso F58.
+- Modifiche strutturali: risposta HTTP 409, riepilogo, approvazione.
+- Prima della sostituzione viene archiviato il registro precedente.
+- Identità Google Sheet e slug applicativo conservati.
+- Nessuna modifica automatica ai dati Google o ai GAS.
+- Collaudo locale: 13 test unitari superati.
+- Collaudo online Hetzner: ancora da eseguire.
+
+La trisincronia non deve includere registri operativi,
+file generati, backup o modifiche locali GAS.

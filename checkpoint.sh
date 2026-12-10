@@ -20,6 +20,8 @@ fi
 allowed_source() {
     case "$1" in
         server.py|wsgi.py|build_from_config.py|requirements.txt|\
+        schema_revision_f60.py|f60_revision_core.py|\
+        test_schema_revision_f60.py|test_f60_revision_core.py|\
         publish.sh|checkpoint.sh|\
         app/*.py|generators/*.py|pipeline/*.py|tools/*.py|\
         docs/app_ready.html|docs/builder.html|\

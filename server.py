@@ -21,6 +21,8 @@ from werkzeug.utils import secure_filename
 from pipeline.build_schema_from_input import build_schema_from_directory
 from app.builder_state import build_builder_state
 from generators.builder_generators import generate_all
+from f60_revision_core import prepare_structural_revision
+from schema_revision_f60 import compare_schema_revisions
 from generators.google_sheet_source import (
     download_google_sheet_xlsx,
     list_google_sheet_tabs,
@@ -581,50 +583,60 @@ def prepare_additive_schema_evolution_(current, imported):
     return evolved, proposal
 
 
-def prepare_preview_preferences(state):
+# F60_SCHEMA_REVISION_INTEGRATION
+class F60RevisionApprovalRequired(ValueError):
+    def __init__(self, changes):
+        self.changes = changes
+        super().__init__("Structural revision requires explicit confirmation")
+
+
+def prepare_preview_preferences(state, allow_structural=False):
     source = state["project"]["source"]
     registry = load_persistent_apps()
     slug = registered_sheet_slug(source, registry)
 
     if slug:
-        current = get_persistent_builder_state(
-            slug, registry=registry
-        )
+        current = get_persistent_builder_state(slug, registry=registry)
+        changes = compare_schema_revisions(current, state)
+        if changes["compatible_additive"]:
+            evolved_current, proposed = prepare_additive_schema_evolution_(current, state)
+            merged = merge_persistent_preferences(evolved_current, proposed)
+            kind = "active"
+        else:
+            if not allow_structural:
+                raise F60RevisionApprovalRequired(changes)
+            merged, changes = prepare_structural_revision(current, state)
+            kind = "revision"
 
-        # F58: only this freshly imported sheet may evolve its schema.
-        # Ordinary /api/configuration still uses the strict legacy merge.
-        evolved_current, state = prepare_additive_schema_evolution_(
-            current, state
-        )
-
-        merged = merge_persistent_preferences(
-            evolved_current, state
-        )
-
-        project, schema = builder_state_to_runtime_data(
-            merged
-        )
-
+        project, schema = builder_state_to_runtime_data(merged)
         config = dict(registry["apps"][slug])
         config["schema"] = schema
         config["projectName"] = project["projectName"]
         config["entityName"] = project["entityName"]
-
         registry["apps"][slug] = config
-
-        return "active", registry
+        return kind, registry
 
     project, schema = builder_state_to_runtime_data(state)
-
-    return "draft", build_persistent_app_config(
-        project, schema
-    )
+    return "draft", build_persistent_app_config(project, schema)
 
 
 def commit_preview_preferences(state, pending):
     kind, data = pending
 
-    if kind == "active":
+    if kind in ("active", "revision"):
+        if kind == "revision":
+            # Preserve exact previous registry bytes before modifying the active app.
+            # A unique exclusive file makes snapshots immutable.
+            import os
+            from datetime import datetime, timezone
+            snapshots = DATA_DIR / "schema_revisions"
+            snapshots.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            dst = snapshots / ("persistent_apps-" + stamp + "-" + uuid.uuid4().hex + ".json")
+            with open(PERSISTENT_APPS_PATH, "rb") as src, open(dst, "xb") as backup:
+                backup.write(src.read())
+                backup.flush()
+                os.fsync(backup.fileno())
         save_persistent_apps(data)
     else:
         write_json(
@@ -1756,6 +1768,10 @@ def api_preview_generate(session_id):
         if not isinstance(save_preferences, bool):
             raise ValueError("Invalid save_preferences")
 
+        # F60: an explicit user confirmation is mandatory for destructive revisions.
+        approve_revision = payload.get("approve_schema_revision", False)
+        if not isinstance(approve_revision, bool):
+            raise ValueError("Invalid approve_schema_revision")
         pending = None
 
         canonical_path = (
@@ -1778,7 +1794,7 @@ def api_preview_generate(session_id):
             )
 
             pending = prepare_preview_preferences(
-                builder_state
+                builder_state, allow_structural=approve_revision
             )
 
         project_config, fields_schema = builder_state_to_runtime_data(
@@ -1825,6 +1841,14 @@ def api_preview_generate(session_id):
             "builder_state": builder_state,
             "preview_url": f"/preview/{session_id}/index.html",
         })
+
+    except F60RevisionApprovalRequired as exc:
+        return jsonify({
+            "ok": False,
+            "revision_approval_required": True,
+            "changes": exc.changes,
+            "error": "The spreadsheet structure changed. Confirm F60 revision to continue.",
+        }), 409
 
     except ValueError as exc:
         return jsonify({

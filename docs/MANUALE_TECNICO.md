@@ -751,3 +751,31 @@ precedentemente bloccato è stato collaudato.
 
 Il Personal Deployment F56 rimane separato.
 Non sincronizzare registri operativi o file generati.
+
+## F60 — Migrazione e revisione strutturale delle applicazioni
+
+Il Builder distingue le modifiche additive compatibili F58
+dalle modifiche strutturali che richiedono approvazione F60.
+
+La generazione dell'anteprima utilizza
+POST /api/preview/<session_id>/generate.
+
+Quando una revisione strutturale richiede approvazione,
+il backend restituisce HTTP 409 con
+revision_approval_required e changes.
+
+La UI mostra le differenze e richiede conferma esplicita.
+La conferma invia approve_schema_revision=true.
+
+Il backend conserva uno snapshot del registro precedente
+in data/schema_revisions/ prima dell'aggiornamento.
+
+I file di implementazione sono:
+schema_revision_f60.py, f60_revision_core.py,
+server.py e docs/review.html.
+
+Il versionamento riguarda la configurazione Djungo,
+non duplica né modifica fisicamente il Google Sheet.
+
+Collaudo locale: 13 test unitari superati.
+Collaudo integrato online: da eseguire.
