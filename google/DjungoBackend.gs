@@ -791,18 +791,30 @@ function djungoUpdate_(sheet, id, data) {
     if (rule !== null) {
       const type = rule.getCriteriaType();
 
-      // B3.5: supporto alle convalide da intervallo.
-      if (type !== SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE) {
+      // F59: supporto enum statici e da intervallo.
+      const criteriaValues = rule.getCriteriaValues();
+      let allowedValues = [];
+
+      if (type === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE) {
+        const allowedRange = criteriaValues[0];
+
+        allowedValues = allowedRange
+          .getDisplayValues()
+          .flat();
+
+      } else if (type === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) {
+        allowedValues = criteriaValues[0];
+
+      } else {
         throw new Error(
           "UPDATE blocked: unsupported validation in column " + header
         );
       }
 
-      const allowedRange = rule.getCriteriaValues()[0];
-
-      const allowedValues = allowedRange
-        .getDisplayValues()
-        .flat()
+      allowedValues = allowedValues
+        .map(function (value) {
+          return String(value);
+        })
         .filter(function (value) {
           return value !== "";
         });
