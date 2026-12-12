@@ -192,6 +192,43 @@ class FieldUsability(unittest.TestCase):
         self.assertIn('syncMultilineViewer(field, idx)', review)
         self.assertIn('field.wrapText || multilineViewerRequired(field)', review)
 
+    @unittest.skipUnless(shutil.which('node'), 'Node not installed')
+    def test_width_persistence_across_preview_and_persistent_paths(self):
+        viewer = generate_all(PROJECT, {'fields':[field('nota', **PREFS)]},
+                              include_gas=False)['docs/viewer.html']
+        block = viewer[viewer.index('  const WIDTH_KEY ='):viewer.index('    async function apiCall_')]
+        harness = r"""
+const assert = require('node:assert/strict');
+const store = new Map();
+const localStorage = {getItem: k => store.get(k) ?? null,
+  setItem: (k,v) => store.set(k,v), removeItem: k => store.delete(k)};
+function session(APP_SLUG, PREVIEW_SESSION_ID, pathname, base=350) {
+  const location = {pathname};
+  const COLUMN_UI = {nota:{width:base,wrap:false}};
+  const resolveFieldKey = x => x;
+  let resize, reset;
+  const DATA_TABLE = {on: (name,fn) => {assert.equal(name,'columnResized');resize=fn;},
+    setColumns: () => {}};
+  const LAST_HEADERS = ['nota'];
+  const buildColumns = () => [];
+  const document = {getElementById: () => ({addEventListener: (name,fn) => {reset=fn;}})};
+""" + block + r"""
+  attachWidthEvents_();
+  return {width: () => columnWidth_('nota'), resize: w => resize({getField:()=> 'nota',getWidth:()=>w}), reset};
+}
+const a = session('one','preview1','/preview/preview1/viewer.html');
+assert.equal(a.width(),350); a.resize(220);
+assert.equal(session('one','preview2','/preview/preview2/viewer.html').width(),220);
+assert.equal(session('one','','/application/one/viewer.html').width(),220);
+assert.equal(session('two','','/application/two/viewer.html').width(),350);
+assert.equal(session('one','','/application/one/viewer.html',400).width(),400);
+const b = session('one','','/application/one/viewer.html'); b.resize(480);
+assert.equal(session('one','','/application/one/viewer.html').width(),480);
+b.reset(); assert.equal(session('one','preview3','/preview/preview3/viewer.html').width(),350);
+"""
+        result = subprocess.run(['node'], input=harness, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_gas_unaffected_by_ui_preferences(self):
         a={'fields':[field('nota')]}; b={'fields':[field('nota',**PREFS)]}
         self.assertEqual(generate_gas_backend(PROJECT,a),generate_gas_backend(PROJECT,b))

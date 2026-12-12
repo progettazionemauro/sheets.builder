@@ -2192,17 +2192,15 @@ th {{ background: #dce8e5; color: #24434b; }}
   const ENUM_STYLES = {enum_styles_js};
   const DISPLAY_CONFIG = {display_config_js};
   const COLUMN_UI = {column_ui_js};
-  // Personal viewer overrides are browser-local, never written to GAS.
-  const WIDTH_KEY = "DJUNGO_F61_WIDTHS:" + location.pathname + ":" + APP_SLUG;
+  // Stable per-app browser preferences, including preview sessions.
+  const WIDTH_KEY = "DJUNGO_F61_WIDTHS:v2:" + encodeURIComponent(APP_SLUG);
   let viewerWidths = Object.create(null);
-  if (!PREVIEW_SESSION_ID) {{
-    try {{
-      const saved = JSON.parse(localStorage.getItem(WIDTH_KEY) || "{{}}");
-      if (saved && typeof saved === "object" && !Array.isArray(saved)) {{
-        Object.assign(viewerWidths, saved);
-      }}
-    }} catch (_) {{}}
-  }}
+  try {{
+    const saved = JSON.parse(localStorage.getItem(WIDTH_KEY) || "{{}}");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {{
+      Object.assign(viewerWidths, saved);
+    }}
+  }} catch (error) {{ console.warn("Djungo: cannot read column widths", error); }}
   function columnWidth_(header) {{
     const key = resolveFieldKey(header);
     const config = Object.hasOwn(COLUMN_UI, key) ? COLUMN_UI[key] : {{}};
@@ -2227,14 +2225,14 @@ th {{ background: #dce8e5; color: #24434b; }}
       if (!Number.isFinite(width)) return;
       viewerWidths[key] = {{base: COLUMN_UI[key].width ?? null, width}};
       refreshWrappedHeights_();
-      if (!PREVIEW_SESSION_ID) {{
-        try {{ localStorage.setItem(WIDTH_KEY, JSON.stringify(viewerWidths)); }} catch (_) {{}}
-      }}
+      try {{ localStorage.setItem(WIDTH_KEY, JSON.stringify(viewerWidths)); }}
+      catch (error) {{ console.warn("Djungo: cannot save column widths", error); }}
     }});
   }}
   document.getElementById("f61ResetWidths").addEventListener("click", () => {{
     viewerWidths = Object.create(null);
-    try {{ if (!PREVIEW_SESSION_ID) localStorage.removeItem(WIDTH_KEY); }} catch (_) {{}}
+    try {{ localStorage.removeItem(WIDTH_KEY); }}
+    catch (error) {{ console.warn("Djungo: cannot reset column widths", error); }}
     if (DATA_TABLE) {{
       DATA_TABLE.setColumns(buildColumns(LAST_HEADERS));
       refreshWrappedHeights_();
