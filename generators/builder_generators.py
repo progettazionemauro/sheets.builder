@@ -1179,7 +1179,7 @@ th {{ background: #dce8e5; color: #24434b; }}
     <a data-f62-builder id="djungoHomeLink" data-f57-i18n="app.home" href="/generate.html">&#8962; Home Djungo</a>
     <span id="djungoTopnavRight"></span>
     <span id="f62Navigation" data-f62-nav>
-      <a id="f62SwitchPage" href="viewer.html" data-f57-i18n="app.f62_open_viewer">Open Viewer</a>
+      <a id="f62SwitchPage" href="viewer.html" data-f57-i18n="app.f62_open_viewer">View data</a>
     </span>
   </nav>
 
@@ -1252,7 +1252,7 @@ th {{ background: #dce8e5; color: #24434b; }}
   </div>
 
   <div class="card">
- <h3 style="margin:0 0 10px;" data-f57-i18n="data_viewer">Data viewer</h3>
+ <h3 style="margin:0 0 10px;" data-f57-i18n="data_viewer">Data view</h3>
 <p id="viewerDescription" class="muted">
   <span data-f57-i18n="app.viewer_description">Click a record in the table to load it into the form above. You can then edit, save or delete the selected record.</span>
 </p>
@@ -2030,7 +2030,7 @@ def generate_viewer_html(project_config: Dict[str, Any], fields_schema: Dict[str
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{escape_html(entity_name)} Viewer</title>
+  <title>{escape_html(entity_name)} — Data view</title>
   <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@6.4.0/dist/css/tabulator.min.css" rel="stylesheet">
   {geo_head_assets}
 <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@6.4.0/dist/js/tabulator.min.js"></script>
@@ -2223,11 +2223,11 @@ th {{ background: #dce8e5; color: #24434b; }}
 <body>
 
   <nav id="f62Navigation" data-f62-nav aria-label="Djungo">
-    <a id="f62SwitchPage" href="index.html" data-f57-i18n="app.f62_open_crud">Back to CRUD</a>
+    <a id="f62SwitchPage" href="index.html" data-f57-i18n="app.f62_open_crud">Manage data</a>
     <a id="f62ViewerHome" data-f62-builder href="/generate.html" data-f57-i18n="app.home">Home Djungo</a>
     <a id="f62ViewerCustomize" data-f62-builder hidden href="/review.html" data-f57-i18n="customize">Customize application</a>
   </nav>
-  <div class="muted">Viewer read-only — tab <b>{escape_html(sheet_name)}</b></div>
+  <div class="muted"><span data-f57-i18n="app.viewer_readonly">Read-only data view — tab</span> <b>{escape_html(sheet_name)}</b></div>
 
   <div class="toolbar">
     <div>

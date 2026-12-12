@@ -29,6 +29,17 @@ class Navigation(unittest.TestCase):
             for k in ('app.f62_open_viewer', 'app.f62_open_crud'):
                 self.assertTrue(d[k])
 
+    def test_user_friendly_labels(self):
+        expected = {'it': ('Consultazione', 'Gestione dati'),
+                    'en': ('View data', 'Manage data')}
+        for lang, labels in expected.items():
+            d = json.loads((Path(__file__).parent / 'docs/i18n' / f'{lang}.json').read_text())
+            self.assertEqual((d['app.f62_open_viewer'], d['app.f62_open_crud']), labels)
+            self.assertNotIn('CRUD', d['app.activation_confirm'])
+        pages = generate_all(PROJECT, {'fields': [field('nota')]}, include_gas=False)
+        self.assertIn('>View data</a>', pages['docs/index.html'])
+        self.assertIn('>Manage data</a>', pages['docs/viewer.html'])
+
     @unittest.skipUnless(shutil.which('node'), 'Node unavailable')
     def test_navigation_behavior(self):
         harness = r'''
