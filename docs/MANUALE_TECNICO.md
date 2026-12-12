@@ -3,6 +3,16 @@
 > Punto di ingresso ufficiale: [HANDOVER.md](../HANDOVER.md).
 > Per conoscere lo stato corrente, i test conclusi e il prossimo intervento, consultare sempre HANDOVER.md.
 
+## Stato corrente — 12/12/2026
+
+Baseline funzionale: `425c7d324950819809a6f78cfa1e78f524c7dd7c` (12/12/2026, data di verifica). Ubuntu, GitHub e Hetzner allineati per i sorgenti versionati; servizio active, HTTP 200. Test cumulativi F61/F62: 21/21 (0,663 s); collaudo F62 dichiarato dall'utente: 7/7. F61 accettata con residui sul ridimensionamento delle colonne.
+
+SHA256 `google/DjungoBackend.gs`: `983d1eeeb8e47b039ea4c183dfc894e208924be3d88403b8a3e1850ab63c0d88` verificato su Ubuntu e Hetzner; coincide con il riferimento dell'11/12/2026. Editor GAS autorevole, non ricontrollato direttamente il 12/12; equivalenza editor/deployment non attestata ex novo. Nessuna modifica GAS F61/F62.
+
+Restano escluse le modifiche locali a `codice.gs`, registri, HTML generati, output e file non tracciati. Non usare reset/clean o git add indiscriminati.
+
+Per le istruzioni operative: [Guida utente](DJUNGO_USER_GUIDE.md). I capitoli datati conservano le evidenze storiche; lo stato corrente e le priorità sono in HANDOVER.md.
+
 ## 1. Scopo
 
 Djungo Sheet Builder genera applicazioni web a partire da dati e schemi di Google Sheets.
@@ -46,8 +56,7 @@ L'autorizzazione necessaria a Google Apps Script per il backend
 CRUD persistente è prevista e rimane distinta dall'importazione
 dei dati sorgente.
 
-L'automazione dell'importazione XLSX e il recupero degli stili
-HTML sono attività progettuali ancora da completare.
+L'importazione XLSX senza HTML è disponibile da F59; l'arricchimento HTML resta facoltativo. Consultare F59 per i dettagli.
 
 ## 3. Componenti applicativi
 
@@ -778,4 +787,21 @@ Il versionamento riguarda la configurazione Djungo,
 non duplica né modifica fisicamente il Google Sheet.
 
 Collaudo locale: 13 test unitari superati.
-Collaudo integrato online: da eseguire.
+Collaudo integrato online: esito positivo riportato dal proprietario per la revisione SWOT del 10/12/2026; non equivale a verifica esaustiva di tutte le migrazioni.
+
+
+## F61 — Usabilità e preferenze dei campi (12/12/2026)
+
+metadati opzionali `inputMode`, `inputRows`, `helpText`, `columnWidth`, `wrapText`. Normalizzazione in `generators/field_preferences_f61.py`; generazione in `generators/builder_generators.py`; integrazione delle preferenze in review, server e core F60. REV02: `_uses_multiline` condiviso fra maschera e visualizzazione; `variableHeight`, pre-wrap e aggiornamento al ridimensionamento. REV03: chiave `DJUNGO_F61_WIDTHS:v2:` + slug codificato, browser-local, condivisa da preview e persistente con stesso slug e origine. Il valore salvato contiene `base` e `width`; si applica solo se la base corrisponde alla configurazione corrente. L'utente ha accettato margini residui sulle larghezze; non dichiarare persistenza perfetta. Nessuna scrittura dei metadati di larghezza su GAS.
+
+## F62 — Navigazione e modalità utente (12/12/2026)
+
+`_f62_navigation_style`, `_f62_navigation_js`, modalità tramite query string `mode=user` e `history.replaceState`. Navigazione relativa tra index.html e viewer.html, conservazione parametri app, remote, limit e modalità utente; niente hardcoding dello slug. Viewer incorporato senza barra di navigazione; shortcut Alt+Shift+D o Ctrl+Shift+D, limitazioni del browser possibili. Etichette IT Gestione dati e Consultazione; mantenimento dei termini tecnici nei sorgenti. Nessuna modifica al backend, alle API CRUD o allo schema. La modalità è presentazionale, non autorizzativa.
+
+Dopo aggiornamenti al generatore rigenerare le applicazioni interessate. I 21 test cumulativi includono controlli strutturali e simulazione JavaScript; non sostituiscono il collaudo reale. La navigazione, la terminologia, la modalità semplificata, lo shortcut, la conservazione della modalità e l'assenza di regressioni F61 sono state accettate dal proprietario.
+
+## Sviluppi pianificati e limiti residui
+
+F56 Personal resta separato alla baseline sperimentale M3 REV14: convergenza con F62 da progettare, non considerare le evoluzioni centrali già portate nel runtime personale. Conservare autonomia del proprietario, segreti locali, metadati generici e sorgente GAS autorevole. Verificare allineamento motore, launcher, import, preferenze, revisione schema e test prima del packaging. Residui: errore intermittente di risposta scrittura nel prototipo, avvio/chiusura e gestione segreti da consolidare.
+
+F63 proposta: query visuali e viste salvate, definizioni JSON per applicazione con colonne, filtri e ordinamenti; URL `viewer.html?view=SLUG&mode=user` da implementare. Verificare paginazione remota e applicazione dei filtri all'intero dataset, validazione schema e persistenza delle definizioni. Nessun nuovo motore SQL previsto nella prima fase. F64 aggregazioni, F65 relazioni tra schede, F66 dashboard restano ipotesi future. Altri residui: conflitti multiutente, inserimenti simultanei, autorizzazioni reali, larghezze Viewer.

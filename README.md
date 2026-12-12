@@ -1,11 +1,21 @@
 # Sheet Builder / Djungo Builder
 
-Build reusable CRUD web applications from Google Sheets URLs or exported spreadsheets.
+Build reusable data management and consultation applications from Google Sheets URLs or exported spreadsheets.
+
+## Current checkpoint — 2026-12-12
+
+Functional baseline: `425c7d324950819809a6f78cfa1e78f524c7dd7c`. Builder sources synchronized across Ubuntu, GitHub and Hetzner staging; service active, HTTP 200. F61/F62: 21 automated tests passed; F62 user acceptance: 7/7. F61 column-width persistence accepted with remaining improvements. See [operational handover](HANDOVER.md), [technical manual](docs/MANUALE_TECNICO.md) and [user guide](docs/DJUNGO_USER_GUIDE.md). Older dated sections below are historical.
+
+F57: IT/EN localization. F58: additive schema evolution. F59: XLSX-only import and enum validation. F60: approved structural revisions and configuration snapshots. F61: multiline fields, help text and column preferences. F62: bidirectional navigation and simplified user mode.
+
+For persistent apps use `/application/SLUG/index.html` (data management) or `/application/SLUG/viewer.html` (consultation). Append `?mode=user` for a simplified interface; Alt+Shift+D restores full mode. This is presentation only, not authorization. F63 saved views are planned, not implemented. GAS editor remains authoritative; the local and Hetzner copies match the December 11 checksum. No new direct editor/deployment comparison was performed.
+
+Use selective commits and fast-forward staging deployment; preserve uncommitted runtime data and generated artifacts. Documentation and ProjectOps consolidation precede F63.
 
 The project generates a portable mini application composed of:
 
 - `index.html` — CRUD/admin frontend
-- `viewer.html` — read-only data viewer
+- `viewer.html` — consultation frontend (not an authorization boundary)
 - `codice.gs` — Google Apps Script backend
 
 The guiding principle is portability:
