@@ -878,6 +878,84 @@ def _djungo_generated_app_i18n():
 </script>""".replace("__CATALOGS__", payload)
 
 
+# F62: presentation only; no permission or data changes.
+def _f62_navigation_style() -> str:
+    return """<style>
+html[data-f62-mode="user"] [data-f62-builder], [data-f62-nav][hidden],
+[data-f62-builder][hidden] { display:none !important; }
+[data-f62-nav] { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+[data-f62-nav] a { display:inline-block; padding:8px 12px; border:1px solid #c1d2d3;
+  border-radius:8px; color:var(--dj-ink, #22444c); background:var(--dj-surface, #f8fafc);
+  font-weight:700; text-decoration:none; }
+[data-f62-nav] a:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+</style>
+<script>
+if (new URLSearchParams(location.search).get("mode") === "user") {
+  document.documentElement.dataset.f62Mode = "user";
+}
+</script>"""
+
+
+def _f62_navigation_js() -> str:
+    return """// F62: explicit URL mode travels with the application, not with other tabs.
+function djF62Navigation_(page, appSlug, confirmLeave) {
+  const embedded = page === "viewer" && (
+    new URLSearchParams(location.search).get("embedded") === "1" || window.parent !== window
+  );
+  const nav = document.getElementById("f62Navigation");
+  if (embedded) nav.hidden = true;
+  function mode() {
+    return new URLSearchParams(location.search).get("mode") === "user" ? "user" : "builder";
+  }
+  function target() {
+    const url = new URL(page === "crud" ? "viewer.html" : "index.html", location.href);
+    const current = new URLSearchParams(location.search);
+    for (const key of ["app", "remote", "limit"]) {
+      if (current.has(key)) url.searchParams.set(key, current.get(key));
+    }
+    if (!url.searchParams.has("app") && appSlug && !location.pathname.startsWith("/preview/")) {
+      url.searchParams.set("app", appSlug);
+    }
+    if (mode() === "user") url.searchParams.set("mode", "user");
+    return url.href;
+  }
+  const link = document.getElementById("f62SwitchPage");
+  function render() {
+    document.documentElement.dataset.f62Mode = mode();
+    link.href = target();
+  }
+  link.addEventListener("click", event => {
+    if (confirmLeave && !confirmLeave()) event.preventDefault();
+  });
+  // The standalone Viewer has direct Builder links only for persistent apps.
+  const customize = document.getElementById("f62ViewerCustomize");
+  const home = document.getElementById("f62ViewerHome");
+  if (customize) {
+    customize.hidden = !location.pathname.startsWith("/application/");
+    customize.href = "/review.html?persistentApp=" + encodeURIComponent(appSlug);
+  }
+  if (home) home.hidden = location.pathname.startsWith("/preview/");
+  function toggle() {
+    const url = new URL(location.href);
+    if (mode() === "user") url.searchParams.delete("mode");
+    else url.searchParams.set("mode", "user");
+    history.replaceState(history.state, "", url.href);
+    render();
+  }
+  if (!embedded) window.djF62ToggleMode_ = toggle;
+  document.addEventListener("keydown", event => {
+    if (event.repeat || event.isComposing || event.metaKey || !event.shiftKey ||
+        event.code !== "KeyD" || event.ctrlKey === event.altKey) return;
+    event.preventDefault();
+    if (embedded) {
+      try { window.parent.djF62ToggleMode_?.(); } catch (_) {}
+    } else toggle();
+  });
+  window.addEventListener("popstate", render);
+  render();
+}"""
+
+
 def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str, Any]) -> str:
     fields = field_map_from_schema(fields_schema)
     constraints = constraints_from_schema(fields_schema)
@@ -1092,13 +1170,17 @@ th {{ background: #dce8e5; color: #24434b; }}
 }}
 
   </style>
+  {_f62_navigation_style()}
 </head>
 <body>
 
   <!-- UAT-F48E.A: Home Djungo, anche in modalità Preview -->
   <nav class="djungo-topnav" aria-label="Navigazione Djungo">
-    <a id="djungoHomeLink" data-f57-i18n="app.home" href="/generate.html">&#8962; Home Djungo</a>
+    <a data-f62-builder id="djungoHomeLink" data-f57-i18n="app.home" href="/generate.html">&#8962; Home Djungo</a>
     <span id="djungoTopnavRight"></span>
+    <span id="f62Navigation" data-f62-nav>
+      <a id="f62SwitchPage" href="viewer.html" data-f57-i18n="app.f62_open_viewer">Open Viewer</a>
+    </span>
   </nav>
 
   <h1>{escape_html(project_name)} database</h1>
@@ -1114,7 +1196,7 @@ th {{ background: #dce8e5; color: #24434b; }}
   <small>
     <span data-f57-i18n="app.preview_backend">Editing and data persistence require an operational backend.</span>
   </small>
-  <div id="previewActions" class="actions">
+  <div data-f62-builder id="previewActions" class="actions">
     <button id="previewBackBtn" class="secondary" type="button">
       <span data-f57-i18n="import_another">Import another spreadsheet</span>
     </button>
@@ -1128,7 +1210,7 @@ th {{ background: #dce8e5; color: #24434b; }}
   </div>
 </div>
 
-    <div id="debugPanel" class="card" style="display:none;">
+    <div data-f62-builder id="debugPanel" class="card" style="display:none;">
     <h3 data-f57-i18n="app.developer_tools" style="margin:0 0 10px;">Developer tools</h3>
 
     <p class="muted">
@@ -1183,7 +1265,7 @@ th {{ background: #dce8e5; color: #24434b; }}
     </div>
   </div>
   
-<div id="configurationPanel" class="card">
+<div data-f62-builder id="configurationPanel" class="card">
   <h3 style="margin:0 0 10px;" data-f57-i18n="configuration">Configuration</h3>
 
   <p class="muted">
@@ -1197,7 +1279,7 @@ th {{ background: #dce8e5; color: #24434b; }}
   </div>
 </div>
 
-<div id="responsePanel" class="card" style="display:none;">
+<div data-f62-builder id="responsePanel" class="card" style="display:none;">
   <div class="muted">Developer response</div>
   <pre id="out"></pre>
 </div>
@@ -1360,6 +1442,7 @@ th {{ background: #dce8e5; color: #24434b; }}
   function viewerUrl_(cacheBust) {{
   const basePath = window.location.pathname.replace(/[^\\/]*$/, "");
   const u = new URL(basePath + "viewer.html", window.location.origin);
+  if (new URLSearchParams(location.search).get("mode") === "user") u.searchParams.set("mode", "user");
   if (PREVIEW_SESSION_ID) {{
     u.searchParams.set("limit", "50");
     u.searchParams.set("embedded", "1");
@@ -1847,6 +1930,10 @@ if (PREVIEW_SESSION_ID) {{
 
 loadViewer(false);
 </script>
+<script>
+{_f62_navigation_js()}
+djF62Navigation_("crud", APP_SLUG, djungoConfirmLeave_);
+</script>
 
 </body>
 </html>
@@ -2131,9 +2218,15 @@ th {{ background: #dce8e5; color: #24434b; }}
 }}
 
   </style>
+  {_f62_navigation_style()}
 </head>
 <body>
 
+  <nav id="f62Navigation" data-f62-nav aria-label="Djungo">
+    <a id="f62SwitchPage" href="index.html" data-f57-i18n="app.f62_open_crud">Back to CRUD</a>
+    <a id="f62ViewerHome" data-f62-builder href="/generate.html" data-f57-i18n="app.home">Home Djungo</a>
+    <a id="f62ViewerCustomize" data-f62-builder hidden href="/review.html" data-f57-i18n="customize">Customize application</a>
+  </nav>
   <div class="muted">Viewer read-only — tab <b>{escape_html(sheet_name)}</b></div>
 
   <div class="toolbar">
@@ -2960,6 +3053,10 @@ th {{ background: #dce8e5; color: #24434b; }}
   }});
 
   load();
+</script>
+<script>
+{_f62_navigation_js()}
+djF62Navigation_("viewer", APP_SLUG, null);
 </script>
 
 </body>

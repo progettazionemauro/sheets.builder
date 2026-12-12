@@ -272,5 +272,7 @@
   "review.f61_auto": "Auto",
   "review.f61_wrap": "Wrap text in Viewer (automatic for multiline)",
   "app.field_help": "Instructions",
-  "app.reset_widths": "Reset column widths"
+  "app.reset_widths": "Reset column widths",
+  "app.f62_open_viewer": "Open Viewer",
+  "app.f62_open_crud": "Back to CRUD"
 }

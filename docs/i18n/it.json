@@ -272,5 +272,7 @@
   "review.f61_auto": "Automatica",
   "review.f61_wrap": "Testo a capo nel Viewer (automatico per multilinea)",
   "app.field_help": "Istruzioni",
-  "app.reset_widths": "Ripristina larghezze colonne"
+  "app.reset_widths": "Ripristina larghezze colonne",
+  "app.f62_open_viewer": "Apri Viewer",
+  "app.f62_open_crud": "Torna al CRUD"
 }
