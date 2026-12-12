@@ -127,6 +127,11 @@ a.button.secondary {
       background: #efefef;
     }
 
+    #fieldsTable .f61-options { min-width: 185px; }
+    #fieldsTable .f61-options summary { cursor:pointer; }
+    #fieldsTable .f61-options label { font-size:12px; margin-top:8px; }
+    #fieldsTable .f61-options textarea { resize:vertical; }
+    .f61-table-scroll { overflow-x:auto; }
     .readonly-cell {
       background: #f3f3f3;
       color: #666;
@@ -281,6 +286,7 @@ th { background: #dce8e5; color: #24434b; }
       I tipi rilevati dal parser restano non modificabili in questa fase.
     </p>
 
+    <div class="f61-table-scroll">
     <table id="fieldsTable">
       <thead>
         <tr>
@@ -293,10 +299,12 @@ th { background: #dce8e5; color: #24434b; }
           <th data-i18n="review.table_show_form">show in form</th>
           <th data-i18n="review.table_show_viewer">show in viewer</th>
           <th data-i18n="review.table_system">system field</th>
+          <th data-i18n="review.f61_options">Field usability</th>
         </tr>
       </thead>
       <tbody></tbody>
     </table>
+    </div>
   </div>
 
   <div class="card">
@@ -480,6 +488,11 @@ th { background: #dce8e5; color: #24434b; }
         f.sortType = "number";
         f.displayType = "text";
       }
+      f.inputMode = f.inputMode === "multiline" ? "multiline" : "singleline";
+      f.inputRows = Number.isInteger(f.inputRows) && f.inputRows >= 2 && f.inputRows <= 30 ? f.inputRows : 5;
+      f.helpText = typeof f.helpText === "string" ? f.helpText.slice(0, 4000) : "";
+      f.columnWidth = Number.isInteger(f.columnWidth) && f.columnWidth >= 60 && f.columnWidth <= 1200 ? f.columnWidth : null;
+      f.wrapText = f.wrapText === true;
       if (!Array.isArray(f.enumValues)) f.enumValues = [];
       return f;
     });
@@ -564,6 +577,8 @@ th { background: #dce8e5; color: #24434b; }
 
     builderState.fields.forEach((field, idx) => {
       const tr = document.createElement("tr");
+      const multilineEligible = ["string", "text"].includes(field.type) && !field.computed && !field.locked;
+      const formEligible = !field.computed && !field.locked;
 
       tr.innerHTML = `
         <td class="readonly-cell">
@@ -621,6 +636,29 @@ th { background: #dce8e5; color: #24434b; }
           </select>
         </td>
         <td class="readonly-cell"><span data-i18n="${field.locked ? 'review.yes' : 'review.no'}">${field.locked ? "Yes" : "No"}</span></td>
+        <td class="f61-options"><details>
+          <summary data-i18n="review.f61_options">Field usability</summary>
+          ${multilineEligible ? `
+            <label for="f61-mode-${idx}" data-i18n="review.f61_input_mode">Input mode</label>
+            <select id="f61-mode-${idx}" data-key="inputMode" data-index="${idx}">
+              <option value="singleline" ${field.inputMode === "singleline" ? "selected" : ""} data-i18n="review.f61_singleline">Single line</option>
+              <option value="multiline" ${field.inputMode === "multiline" ? "selected" : ""} data-i18n="review.f61_multiline">Multiline text</option>
+            </select>
+            <label for="f61-rows-${idx}" data-i18n="review.f61_rows">Initial rows (2–30)</label>
+            <input id="f61-rows-${idx}" data-key="inputRows" data-index="${idx}" type="number" min="2" max="30" step="1" value="${field.inputRows}">
+          ` : ""}
+          ${formEligible ? `
+            <label for="f61-help-${idx}" data-i18n="review.f61_help">Input instructions</label>
+            <textarea id="f61-help-${idx}" data-key="helpText" data-index="${idx}" maxlength="4000" rows="3">${escapeHtml(field.helpText)}</textarea>
+          ` : ""}
+          <label for="f61-width-${idx}" data-i18n="review.f61_width">Column width (px)</label>
+          <input id="f61-width-${idx}" data-key="columnWidth" data-index="${idx}" type="number" min="60" max="1200" step="1" value="${field.columnWidth ?? ""}" data-i18n-placeholder="review.f61_auto" placeholder="Auto">
+          <label for="f61-wrap-${idx}" data-i18n="review.f61_wrap">Wrap text in Viewer</label>
+          <select id="f61-wrap-${idx}" data-key="wrapText" data-index="${idx}">
+            <option value="false" ${field.wrapText ? "" : "selected"} data-i18n="review.no">No</option>
+            <option value="true" ${field.wrapText ? "selected" : ""} data-i18n="review.yes">Yes</option>
+          </select>
+        </details></td>
       `;
 
       tbody.appendChild(tr);
@@ -822,7 +860,18 @@ th { background: #dce8e5; color: #24434b; }
         return;
       }
 
-      if (el.tagName === "INPUT") {
+      if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
+        if (["inputRows", "columnWidth"].includes(key)) {
+          el.addEventListener("change", () => {
+            const n = Number(el.value);
+            field[key] = key === "columnWidth" && el.value === "" ? null :
+              Number.isInteger(n) && n >= Number(el.min) && n <= Number(el.max) ? n :
+              key === "inputRows" ? 5 : null;
+            el.value = field[key] ?? "";
+            renderPreviewOnly();
+          });
+          return;
+        }
         el.addEventListener("input", () => {
           field[key] = el.value;
           recomputeListsFromFields(builderState);
@@ -833,7 +882,7 @@ th { background: #dce8e5; color: #24434b; }
 
       if (el.tagName === "SELECT") {
         el.addEventListener("change", () => {
-          field[key] = ["sortType", "displayType"].includes(key)
+          field[key] = ["sortType", "displayType", "inputMode"].includes(key)
             ? el.value
             : el.value === "true";
 

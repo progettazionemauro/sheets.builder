@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List
 
+from generators.field_preferences_f61 import normalize_f61
+
 
 # ============================================================
 # DATA MODEL
@@ -30,6 +32,11 @@ class FieldDef:
     formula_mode: str | None = None
     sort_type: str = "auto"
     display_type: str = "text"
+    input_mode: str = "singleline"
+    input_rows: int = 5
+    help_text: str = ""
+    column_width: int | None = None
+    wrap_text: bool = False
 
 
 # ============================================================
@@ -62,8 +69,12 @@ def escape_html(s: str) -> str:
 def field_map_from_schema(fields_schema: Dict[str, Any]) -> List[FieldDef]:
     out: List[FieldDef] = []
     for raw in fields_schema.get("fields", []):
+        ui = normalize_f61(raw)
         out.append(
             FieldDef(
+                input_mode=ui["inputMode"], input_rows=ui["inputRows"],
+                help_text=ui["helpText"], column_width=ui["columnWidth"],
+                wrap_text=ui["wrapText"],
                 name=raw["name"],
                 label=raw.get("label", raw["name"]),
                 type=raw.get("type", "string"),
@@ -630,11 +641,19 @@ def _html_input_for_field(field: FieldDef, constraints: Dict[str, Any]) -> str:
     required_label = "required" if field.required else "optional"
     label = escape_html(field.label or field.name)
 
+    help_html = ""
+    if field.help_text.strip():
+        help_html = (f'<details class="dj-field-help"><summary>'
+                     f'<span aria-hidden="true">ⓘ</span> '
+                     f'<span data-f57-i18n="app.field_help">Instructions</span></summary>'
+                     f'<div>{escape_html(field.help_text)}</div></details>')
+
     if field.type == "enum":
         options = ['<option value="" selected>—</option>']
         options.extend(f'<option>{escape_html(v)}</option>' for v in field.enum_values)
         return f'''
     <label for="{dom_id}">{label} <span class="muted">({required_label})</span></label>
+    {help_html}
     <select id="{dom_id}">
       {"".join(options)}
     </select>'''.rstrip()
@@ -645,6 +664,7 @@ def _html_input_for_field(field: FieldDef, constraints: Dict[str, Any]) -> str:
         max_v = f' max="{c["max"]}"' if "max" in c else ""
         return f'''
     <label for="{dom_id}">{label} <span class="muted">({required_label})</span></label>
+    {help_html}
     <input id="{dom_id}" type="number"{min_v}{max_v} placeholder="{label}" />'''.rstrip()
 
     preview = ""
@@ -677,10 +697,16 @@ def _html_input_for_field(field: FieldDef, constraints: Dict[str, Any]) -> str:
     if field.type == "date":
         placeholder = constraints.get(field.name, {}).get("format", "dd/mm/yyyy")
 
+    control = f'<input id="{dom_id}" placeholder="{escape_html(placeholder)}" />'
+    if (field.type in ("string", "text") and field.input_mode == "multiline"
+            and field.display_type == "text" and not field.locked):
+        control = (f'<textarea id="{dom_id}" rows="{field.input_rows}" '
+                   f'placeholder="{escape_html(placeholder)}"></textarea>')
     return f'''
     <label for="{dom_id}">{label} <span class="muted">({required_label})</span></label>
+    {help_html}
     {geo_help}
-    <input id="{dom_id}" placeholder="{escape_html(placeholder)}" />
+    {control}
     {geo_preview_action}
     {preview}'''.rstrip()
 
@@ -925,10 +951,15 @@ def generate_index_html(project_config: Dict[str, Any], fields_schema: Dict[str,
     .djungo-topnav a:hover {{ background:#e5e7eb; }}
     .card {{ border:1px solid #e5e5e5; border-radius:10px; padding:14px; background:#fafafa; margin:12px 0; }}
     label {{ display:block; margin:10px 0 6px; font-weight:700; }}
-    input, select {{ width:100%; padding:9px; border:1px solid #ccc; border-radius:8px; box-sizing:border-box; background:#fff; }}
+    input, select, textarea {{ width:100%; padding:9px; border:1px solid #ccc; border-radius:8px; box-sizing:border-box; background:#fff; }}
     button {{ padding:9px 12px; border:0; border-radius:8px; background:#111; color:#fff; cursor:pointer; font-weight:800; }}
     button.secondary {{ background:#666; }}
     button:disabled {{ opacity:.6; cursor:not-allowed; }}
+    #crudPanel textarea {{ resize:vertical; font:inherit; }}
+    .dj-field-help {{ margin:0 0 7px; color:var(--dj-ink, #20353d); }}
+    .dj-field-help summary {{ cursor:pointer; color:#1455a0; font-size:.9em; }}
+    .dj-field-help div {{ white-space:pre-wrap; overflow-wrap:anywhere; padding:9px;
+      margin-top:5px; background:#f8fafc; border:1px solid #d1d5db; border-radius:7px; }}
     .dj-geo-help {{ display:inline-block; margin:0 0 7px 4px; vertical-align:middle; }}
     .dj-geo-help summary {{ display:inline-block; cursor:pointer; color:#1455a0;
       font-weight:700; border:1px solid #9ab6cf; border-radius:50%;
@@ -1363,7 +1394,7 @@ const actionButtons = [
   .map(id => document.getElementById(id))
   .filter(Boolean);
 
-const formControls = Array.from(document.querySelectorAll("input, select, button"));
+const formControls = Array.from(document.querySelectorAll("input, select, textarea, button"));
 
 let IS_BUSY = false;
 
@@ -1850,6 +1881,10 @@ def generate_viewer_html(project_config: Dict[str, Any], fields_schema: Dict[str
         f.name: f.display_type
         for f in viewer_fields(fields)
     })
+    column_ui_js = js_pretty({
+        f.name: {"width": f.column_width, "wrap": f.wrap_text}
+        for f in viewer_fields(fields)
+    }).replace("</", "<\\/")
     enum_map_js = _generate_viewer_enum_map_js(fields)
     label_map_js = _generate_viewer_label_map_js(fields)
     header_aliases_js = js_pretty({
@@ -2113,6 +2148,7 @@ th {{ background: #dce8e5; color: #24434b; }}
     </div>
   </div>
 
+  <button type="button" id="f61ResetWidths" data-f57-i18n="app.reset_widths">Reset column widths</button>
   <div id="previewNotice" hidden
        style="padding:10px; margin:8px 0;
               background:#fff8e1; border:1px solid #e5c76b;
@@ -2151,6 +2187,43 @@ th {{ background: #dce8e5; color: #24434b; }}
   const HEADER_ALIASES = {header_aliases_js};
   const ENUM_STYLES = {enum_styles_js};
   const DISPLAY_CONFIG = {display_config_js};
+  const COLUMN_UI = {column_ui_js};
+  // Personal viewer overrides are browser-local, never written to GAS.
+  const WIDTH_KEY = "DJUNGO_F61_WIDTHS:" + location.pathname + ":" + APP_SLUG;
+  let viewerWidths = Object.create(null);
+  if (!PREVIEW_SESSION_ID) {{
+    try {{
+      const saved = JSON.parse(localStorage.getItem(WIDTH_KEY) || "{{}}");
+      if (saved && typeof saved === "object" && !Array.isArray(saved)) {{
+        Object.assign(viewerWidths, saved);
+      }}
+    }} catch (_) {{}}
+  }}
+  function columnWidth_(header) {{
+    const key = resolveFieldKey(header);
+    const config = Object.hasOwn(COLUMN_UI, key) ? COLUMN_UI[key] : {{}};
+    const base = config.width ?? null;
+    const saved = viewerWidths[key];
+    return saved && saved.base === base && Number.isInteger(saved.width)
+      && saved.width >= 60 && saved.width <= 1200 ? saved.width : base;
+  }}
+  function attachWidthEvents_() {{
+    DATA_TABLE.on("columnResized", column => {{
+      const key = resolveFieldKey(column.getField());
+      if (!Object.hasOwn(COLUMN_UI, key)) return;
+      const width = Math.min(1200, Math.max(60, Math.round(column.getWidth())));
+      if (!Number.isFinite(width)) return;
+      viewerWidths[key] = {{base: COLUMN_UI[key].width ?? null, width}};
+      if (!PREVIEW_SESSION_ID) {{
+        try {{ localStorage.setItem(WIDTH_KEY, JSON.stringify(viewerWidths)); }} catch (_) {{}}
+      }}
+    }});
+  }}
+  document.getElementById("f61ResetWidths").addEventListener("click", () => {{
+    viewerWidths = Object.create(null);
+    try {{ if (!PREVIEW_SESSION_ID) localStorage.removeItem(WIDTH_KEY); }} catch (_) {{}}
+    if (DATA_TABLE) DATA_TABLE.setColumns(buildColumns(LAST_HEADERS));
+  }});
 
     async function apiCall_(mode, params = {{}}) {{
     if (PREVIEW_SESSION_ID) {{
@@ -2278,6 +2351,10 @@ th {{ background: #dce8e5; color: #24434b; }}
     const asText = () => {{
       const span = document.createElement("span");
       span.textContent = value;
+      if (COLUMN_UI[resolveFieldKey(header)]?.wrap) {{
+        span.style.whiteSpace = "pre-wrap";
+        span.style.overflowWrap = "anywhere";
+      }}
       return span;
     }};
 
@@ -2452,8 +2529,16 @@ th {{ background: #dce8e5; color: #24434b; }}
           headerFilter: "input",
           sorter: getColumnSorter(h),
           resizable: true,
+          minWidth: 60,
+          maxWidth: 1200,
+          ...(columnWidth_(h) == null ? {{}} : {{width: columnWidth_(h)}}),
+          variableHeight: COLUMN_UI[resolveFieldKey(h)]?.wrap === true,
           formatter: function(cell) {{
             const value = cell.getValue();
+            if (COLUMN_UI[resolveFieldKey(h)]?.wrap) {{
+              cell.getElement().style.whiteSpace = "pre-wrap";
+              cell.getElement().style.overflowWrap = "anywhere";
+            }}
             const style = styleAttrForEnum(h, value);
 
             if (style) {{
@@ -2615,7 +2700,7 @@ th {{ background: #dce8e5; color: #24434b; }}
         initialSort: idColumn
           ? [{{column: idColumn.field, dir: "asc"}}]
           : [],
-        layout: "fitDataStretch",
+        layout: "fitData",
         height: "520px",
         movableColumns: true,
         pagination: true,
@@ -2678,6 +2763,7 @@ th {{ background: #dce8e5; color: #24434b; }}
         placeholder: "No records found"
       }});
 
+      attachWidthEvents_();
       DATA_TABLE.on("rowClick", function (event, row) {{
         if (event.target.closest("a")) return;
         const record = normalizeRecord(row.getData());
@@ -2724,7 +2810,7 @@ th {{ background: #dce8e5; color: #24434b; }}
       DATA_TABLE = new Tabulator("#dataTable", {{
         data: tableData,
         columns: columns,
-        layout: "fitDataStretch",
+        layout: "fitData",
         height: "520px",
         movableColumns: true,
         pagination: "local",
@@ -2733,6 +2819,7 @@ th {{ background: #dce8e5; color: #24434b; }}
         rowFormatter: formatEditingRow_,
         placeholder: "No records found"
       }});
+      attachWidthEvents_();
       DATA_TABLE.on("rowClick", function(event, row) {{
         if (event.target.closest("a")) return;
 

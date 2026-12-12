@@ -1,6 +1,7 @@
 """F60 schema revision preparation. No I/O and no hidden registry modifications."""
 from copy import deepcopy
 from schema_revision_f60 import compare_schema_revisions
+from generators.field_preferences_f61 import F61_KEYS, merge_f61
 
 PREFERENCE_KEYS = ('label', 'sortType', 'displayType', 'visibleInViewer', 'visibleInForm', 'required')
 TECH_KEYS = ('type', 'computed', 'locked')
@@ -33,6 +34,10 @@ def prepare_structural_revision(current, imported):
         for key in PREFERENCE_KEYS:
             if key in prev:
                 field[key] = deepcopy(prev[key])
+        # F61: retain prior preferences unless the reviewed proposal supplies them.
+        proposal_ui = {key: field[key] for key in F61_KEYS if key in field}
+        merge_f61(field, prev)
+        merge_f61(field, proposal_ui)
     old_styles = current.get('enumStyles', {}) or {}
     new_styles = new.get('enumStyles', {}) or {}
     for name, options in new.get('enums', {}).items():

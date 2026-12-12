@@ -21,6 +21,7 @@ from werkzeug.utils import secure_filename
 from pipeline.build_schema_from_input import build_schema_from_directory
 from app.builder_state import build_builder_state
 from generators.builder_generators import generate_all
+from generators.field_preferences_f61 import F61_KEYS, merge_f61
 from f60_revision_core import prepare_structural_revision
 from schema_revision_f60 import compare_schema_revisions
 from generators.google_sheet_source import (
@@ -390,7 +391,7 @@ def restore_saved_sheet_preferences(builder_state, registry):
         "sortType",
         "displayType",
         "visibleInViewer",
-    )
+    ) + F61_KEYS
 
     fresh_enums = state.get("enums", {})
     saved_enums = saved_schema.get("enums", {})
@@ -789,6 +790,8 @@ def merge_persistent_preferences(current, proposed):
                 if candidate[key] not in values:
                     raise ValueError("Invalid field preference")
                 field[key] = candidate[key]
+
+        merge_f61(field, candidate)
 
         # Technical integer key: field preferences are not user-configurable.
         if (field.get("locked") is True and
