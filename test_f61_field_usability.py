@@ -9,7 +9,7 @@ import subprocess
 import unittest
 
 from generators.builder_generators import (
-    field_map_from_schema, _html_input_for_field, _generate_payload_js,
+    field_map_from_schema, _html_input_for_field, _generate_payload_js, _uses_multiline,
     generate_all, generate_gas_backend,
 )
 from generators.field_preferences_f61 import F61_KEYS, normalize_f61, merge_f61
@@ -160,6 +160,37 @@ class FieldUsability(unittest.TestCase):
         self.assertIn('variableHeight',viewer)
         self.assertIn('<textarea id="nota" rows="8"',crud)
         self.assertIn('input, select, textarea, button',crud)
+
+    def test_multiline_forces_viewer_wrap(self):
+        for explicit in ({}, {'wrapText': False}, {'wrapText': True}):
+            schema = {'fields': [field('nota', inputMode='multiline', **explicit)]}
+            generated = generate_all(PROJECT, schema, include_gas=False)
+            self.assertIn('<textarea id="nota"', generated['docs/index.html'])
+            self.assertIn('"wrap": true', generated['docs/viewer.html'])
+            self.assertIn('row.normalizeHeight()', generated['docs/viewer.html'])
+            self.assertIn('span.textContent = value', generated['docs/viewer.html'])
+
+    def test_singleline_and_special_fields_keep_independent_wrap(self):
+        for kind, display, mode in [('string','text','singleline'),
+                                    ('string','geo','multiline'),
+                                    ('enum','text','multiline')]:
+            schema = {'fields': [field('nota', kind, displayType=display,
+                                      inputMode=mode, wrapText=False)]}
+            f = field_map_from_schema(schema)[0]
+            self.assertFalse(_uses_multiline(f))
+            self.assertNotIn('<textarea id="nota"', _html_input_for_field(f, {}))
+            # The partial source archive does not include docs/geo assets.
+            if display != "geo":
+                generated = generate_all(PROJECT, schema, include_gas=False)
+                self.assertIn('"wrap": false', generated['docs/viewer.html'])
+        schema = {'fields': [field('nota', inputMode='singleline', wrapText=True)]}
+        self.assertIn('"wrap": true', generate_all(PROJECT, schema, include_gas=False)['docs/viewer.html'])
+
+    def test_review_wrap_automatic(self):
+        review = (ROOT / 'docs' / 'review.html').read_text()
+        self.assertIn('wrap.disabled = multilineViewerRequired(field)', review)
+        self.assertIn('syncMultilineViewer(field, idx)', review)
+        self.assertIn('field.wrapText || multilineViewerRequired(field)', review)
 
     def test_gas_unaffected_by_ui_preferences(self):
         a={'fields':[field('nota')]}; b={'fields':[field('nota',**PREFS)]}

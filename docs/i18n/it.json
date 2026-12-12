@@ -270,7 +270,7 @@
   "review.f61_help": "Istruzioni di compilazione",
   "review.f61_width": "Larghezza colonna (px)",
   "review.f61_auto": "Automatica",
-  "review.f61_wrap": "Testo a capo nel Viewer",
+  "review.f61_wrap": "Testo a capo nel Viewer (automatico per multilinea)",
   "app.field_help": "Istruzioni",
   "app.reset_widths": "Ripristina larghezze colonne"
 }

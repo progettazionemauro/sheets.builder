@@ -636,6 +636,11 @@ def _geo_help_translation(language: str) -> str:
     return messages["crud.geo_format_help"]
 
 
+def _uses_multiline(field: FieldDef) -> bool:
+    return (field.type in ("string", "text") and field.input_mode == "multiline"
+            and field.display_type == "text" and not field.locked and not field.computed)
+
+
 def _html_input_for_field(field: FieldDef, constraints: Dict[str, Any]) -> str:
     dom_id = slugify_for_dom(field.name)
     required_label = "required" if field.required else "optional"
@@ -698,8 +703,7 @@ def _html_input_for_field(field: FieldDef, constraints: Dict[str, Any]) -> str:
         placeholder = constraints.get(field.name, {}).get("format", "dd/mm/yyyy")
 
     control = f'<input id="{dom_id}" placeholder="{escape_html(placeholder)}" />'
-    if (field.type in ("string", "text") and field.input_mode == "multiline"
-            and field.display_type == "text" and not field.locked):
+    if _uses_multiline(field):
         control = (f'<textarea id="{dom_id}" rows="{field.input_rows}" '
                    f'placeholder="{escape_html(placeholder)}"></textarea>')
     return f'''
@@ -1882,7 +1886,7 @@ def generate_viewer_html(project_config: Dict[str, Any], fields_schema: Dict[str
         for f in viewer_fields(fields)
     })
     column_ui_js = js_pretty({
-        f.name: {"width": f.column_width, "wrap": f.wrap_text}
+        f.name: {"width": f.column_width, "wrap": f.wrap_text or _uses_multiline(f)}
         for f in viewer_fields(fields)
     }).replace("</", "<\\/")
     enum_map_js = _generate_viewer_enum_map_js(fields)
@@ -2207,6 +2211,14 @@ th {{ background: #dce8e5; color: #24434b; }}
     return saved && saved.base === base && Number.isInteger(saved.width)
       && saved.width >= 60 && saved.width <= 1200 ? saved.width : base;
   }}
+  function refreshWrappedHeights_() {{
+    const table = DATA_TABLE;
+    if (!table || !Object.values(COLUMN_UI).some(c => c.wrap)) return;
+    requestAnimationFrame(() => {{
+      if (DATA_TABLE !== table) return;
+      table.getRows("visible").forEach(row => row.normalizeHeight());
+    }});
+  }}
   function attachWidthEvents_() {{
     DATA_TABLE.on("columnResized", column => {{
       const key = resolveFieldKey(column.getField());
@@ -2214,6 +2226,7 @@ th {{ background: #dce8e5; color: #24434b; }}
       const width = Math.min(1200, Math.max(60, Math.round(column.getWidth())));
       if (!Number.isFinite(width)) return;
       viewerWidths[key] = {{base: COLUMN_UI[key].width ?? null, width}};
+      refreshWrappedHeights_();
       if (!PREVIEW_SESSION_ID) {{
         try {{ localStorage.setItem(WIDTH_KEY, JSON.stringify(viewerWidths)); }} catch (_) {{}}
       }}
@@ -2222,7 +2235,10 @@ th {{ background: #dce8e5; color: #24434b; }}
   document.getElementById("f61ResetWidths").addEventListener("click", () => {{
     viewerWidths = Object.create(null);
     try {{ if (!PREVIEW_SESSION_ID) localStorage.removeItem(WIDTH_KEY); }} catch (_) {{}}
-    if (DATA_TABLE) DATA_TABLE.setColumns(buildColumns(LAST_HEADERS));
+    if (DATA_TABLE) {{
+      DATA_TABLE.setColumns(buildColumns(LAST_HEADERS));
+      refreshWrappedHeights_();
+    }}
   }});
 
     async function apiCall_(mode, params = {{}}) {{
@@ -2354,6 +2370,8 @@ th {{ background: #dce8e5; color: #24434b; }}
       if (COLUMN_UI[resolveFieldKey(header)]?.wrap) {{
         span.style.whiteSpace = "pre-wrap";
         span.style.overflowWrap = "anywhere";
+        span.style.display = "block";
+        span.style.maxWidth = "100%";
       }}
       return span;
     }};
@@ -2538,6 +2556,7 @@ th {{ background: #dce8e5; color: #24434b; }}
             if (COLUMN_UI[resolveFieldKey(h)]?.wrap) {{
               cell.getElement().style.whiteSpace = "pre-wrap";
               cell.getElement().style.overflowWrap = "anywhere";
+              cell.getElement().style.textOverflow = "clip";
             }}
             const style = styleAttrForEnum(h, value);
 

@@ -437,6 +437,18 @@ th { background: #dce8e5; color: #24434b; }
       .replace(/"/g, "&quot;");
   }
 
+  function multilineViewerRequired(field) {
+    return ["string", "text"].includes(field.type) && !field.computed && !field.locked
+      && field.displayType === "text" && field.inputMode === "multiline";
+  }
+
+  function syncMultilineViewer(field, idx) {
+    const wrap = document.getElementById(`f61-wrap-${idx}`);
+    if (!wrap) return;
+    wrap.disabled = multilineViewerRequired(field);
+    wrap.value = wrap.disabled || field.wrapText ? "true" : "false";
+  }
+
   function ensureBuilderStateShape(state) {
     if (!state || typeof state !== "object") {
       throw new Error(reviewT("review.invalid_configuration", "Invalid parsed configuration: expected an object."));
@@ -654,9 +666,9 @@ th { background: #dce8e5; color: #24434b; }
           <label for="f61-width-${idx}" data-i18n="review.f61_width">Column width (px)</label>
           <input id="f61-width-${idx}" data-key="columnWidth" data-index="${idx}" type="number" min="60" max="1200" step="1" value="${field.columnWidth ?? ""}" data-i18n-placeholder="review.f61_auto" placeholder="Auto">
           <label for="f61-wrap-${idx}" data-i18n="review.f61_wrap">Wrap text in Viewer</label>
-          <select id="f61-wrap-${idx}" data-key="wrapText" data-index="${idx}">
-            <option value="false" ${field.wrapText ? "" : "selected"} data-i18n="review.no">No</option>
-            <option value="true" ${field.wrapText ? "selected" : ""} data-i18n="review.yes">Yes</option>
+          <select id="f61-wrap-${idx}" data-key="wrapText" data-index="${idx}" ${multilineViewerRequired(field) ? "disabled" : ""}>
+            <option value="false" ${field.wrapText || multilineViewerRequired(field) ? "" : "selected"} data-i18n="review.no">No</option>
+            <option value="true" ${field.wrapText || multilineViewerRequired(field) ? "selected" : ""} data-i18n="review.yes">Yes</option>
           </select>
         </details></td>
       `;
@@ -885,6 +897,10 @@ th { background: #dce8e5; color: #24434b; }
           field[key] = ["sortType", "displayType", "inputMode"].includes(key)
             ? el.value
             : el.value === "true";
+
+          if (["inputMode", "displayType", "wrapText"].includes(key)) {
+            syncMultilineViewer(field, idx);
+          }
 
           if (key === "required" && field.computed) {
             field.required = false;

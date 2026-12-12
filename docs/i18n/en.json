@@ -270,7 +270,7 @@
   "review.f61_help": "Input instructions",
   "review.f61_width": "Column width (px)",
   "review.f61_auto": "Auto",
-  "review.f61_wrap": "Wrap text in Viewer",
+  "review.f61_wrap": "Wrap text in Viewer (automatic for multiline)",
   "app.field_help": "Instructions",
   "app.reset_widths": "Reset column widths"
 }
