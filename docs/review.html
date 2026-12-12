@@ -245,7 +245,7 @@ th { background: #dce8e5; color: #24434b; }
   <h1><span data-i18n="review.title">Customize</span><span id="reviewAppTitle"></span> <span class="badge" data-i18n="review.badge">customer flow</span></h1>
   <p class="muted hero-note" data-i18n="review.intro">
     In questa pagina puoi controllare la struttura rilevata dal sistema prima della generazione finale
-    della tua interfaccia CRUD. Puoi verificare campi, nomi visualizzati e colori dei valori speciali.
+    della tua interfaccia di gestione dati. Puoi verificare campi, nomi visualizzati e colori dei valori speciali.
   </p>
 
   <div class="card">
@@ -331,7 +331,7 @@ th { background: #dce8e5; color: #24434b; }
     <h3 style="margin-top:0;" data-i18n="review.warning_no_id">No ID column detected</h3>
 
     <p class="muted" data-i18n="review.warning_id_help">
-      The generated CRUD app needs a unique record identifier to load, update and delete existing rows safely.
+      The generated data management app needs a unique record identifier to load, update and delete existing rows safely.
     </p>
 
     <p class="muted">
@@ -665,7 +665,7 @@ th { background: #dce8e5; color: #24434b; }
           ` : ""}
           <label for="f61-width-${idx}" data-i18n="review.f61_width">Column width (px)</label>
           <input id="f61-width-${idx}" data-key="columnWidth" data-index="${idx}" type="number" min="60" max="1200" step="1" value="${field.columnWidth ?? ""}" data-i18n-placeholder="review.f61_auto" placeholder="Auto">
-          <label for="f61-wrap-${idx}" data-i18n="review.f61_wrap">Wrap text in Viewer</label>
+          <label for="f61-wrap-${idx}" data-i18n="review.f61_wrap">Wrap text in data view</label>
           <select id="f61-wrap-${idx}" data-key="wrapText" data-index="${idx}" ${multilineViewerRequired(field) ? "disabled" : ""}>
             <option value="false" ${field.wrapText || multilineViewerRequired(field) ? "" : "selected"} data-i18n="review.no">No</option>
             <option value="true" ${field.wrapText || multilineViewerRequired(field) ? "selected" : ""} data-i18n="review.yes">Yes</option>
@@ -1252,7 +1252,7 @@ if (restartForIdBtn) {
     if (!hasIdField) {
       setStatus(
         "downloadStatus",
-        "Missing ID column. Add an id column or choose a unique field before generating the CRUD app.",
+        "Missing ID column. Add an id column or choose a unique field before generating the data management app.",
         "err"
       );
       return;
