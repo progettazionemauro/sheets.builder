@@ -10,7 +10,50 @@ Prima di riprendere qualsiasi attività su Djungo:
 3. Non ripetere verifiche già documentate, salvo modifiche che ne invalidino i risultati.
 4. Al termine di ogni capitolo aggiornare stato, decisioni, test e prossimo passo.
 
-## CHECKPOINT CORRENTE F62 — 12/12/2026
+## CHECKPOINT CORRENTE — F56.M4 / RACCORDO BUILDER ONLINE — 20/12/2026
+
+**Stato:** consolidamento documentale in corso, non rilascio del prodotto finale. La F56.M4 è il candidato da archiviare prima della M5. Non modificare la produzione.
+
+### 1. Ambienti e trisincronia 3+3
+
+- Builder Ubuntu: `~/Scrivania/sheet-builder`, branch `level-b-persistent-backend`. Ricognizione del proprietario: HEAD `efc4f31`, coincidente con il riferimento locale `origin/level-b-persistent-backend`.
+- GitHub: `progettazionemauro/sheets.builder`. Ultimo push del commit `efc4f31` riuscito. L'allineamento effettivo del remoto va verificato di nuovo al termine del checkpoint.
+- Hetzner staging: `/opt/sheets.builder` (builder.sgbh.org), ultimo pull riportato "Already up to date", servizio `sheets-builder.service` active e HEAD `efc4f31`. Non attestare un nuovo test HTTP o un nuovo rilascio senza acquisirne l'output.
+- Documenti 3+3: README.md, HANDOVER.md, docs/MANUALE_TECNICO.md. I tre documenti sono stati acquisiti nello ZIP del 20/12/2026 e verificati per integrità; SHA256 `5786a28f8b580a70e7caf05e319dd54edbaa2e896e8731bf9b138741a7c07010`. Questo è il riferimento di ingresso, non l'hash dei documenti aggiornati.
+- Personal Ubuntu: `~/Scrivania/djungo-test/djungo-f56-m4`; non è un repository Git sulla macchina del proprietario (ricognizione 20/12). Sviluppo separato tramite patch; candidata F56.M4.3A REV06. Non attribuire a Personal l'HEAD del Builder. Il tree effettivo di rilascio Personal deve ancora essere inventariato e archiviato, senza credenziali o dati.
+- GAS è indipendente dai due client. Editor del progetto collegato e deployment sono entità distinte; verificare il contratto effettivamente pubblicato, senza aggiornamenti preventivi.
+
+### 2. Raccordo Builder Online — modifiche tracciate
+
+- `c3de50e`: indicatore Online su generate/review ospitati.
+- `9c7ff04`: ritorno esplicito a Personal nelle due pagine.
+- `efc4f31`: ritorno dalla Home senza avviso di salvataggio; nella review, conferma solo se lo stato serializzato è diverso dal riferimento caricato/salvato.
+- Test `tests/test_djungo_online_return.js`: PASS riportato dal proprietario, rieseguito sul sorgente di riferimento durante il consolidamento.
+- La correzione dirty-state CRUD per il generatore centrale (patch separata REV01) non compare nel log Builder acquisito: verificare applicazione e test prima di sostenere che sia distribuita. Niente applicazione implicita nel checkpoint documentale.
+
+### 3. F56.M4 Personal — risultato e decisioni
+
+- Il runtime locale usa un endpoint GAS /exec e token applicativo, con configurazioni isolate. Il launcher desktop deve utilizzare il profilo previsto; il vecchio profilo M3 e il profilo M4 possono riferirsi a sorgenti differenti. La diagnosi del 19/12 ha mostrato proprio intestazioni differenti (3 contro 4 campi).
+- Il backend Personal F56.M2 REV03 di partenza è stato esteso con la modalità autenticata `source`, che restituisce identità documento/scheda e intestazioni reali. Il primo deployment non aggiornato rispondeva MODE_NOT_ALLOWED; la verifica interna riuscita non bastava. Dopo il riallineamento del deployment, il connettore HTTPS `source()` ha restituito la scheda Dati con quattro intestazioni e il nome del documento atteso. Il token non va riportato nei log o nei manuali.
+- La lettura corretta di quattro colonne non aggiorna automaticamente lo schema locale. La M4 distingue sorgente effettiva, schema di base, schema persistente e schema in uso. L'analisi XLSX non muta l'app né Google Sheets. L'attivazione additiva richiede verifica della sorgente, intestazioni coincidenti, ID nella prima colonna, conferma e fingerprint di revisione ricalcolata. La corrispondenza delle intestazioni non certifica la provenienza del file XLSX: resta una conferma del proprietario.
+- Evidenza utente: successiva maschera CRUD con campi Stato e Religione, oltre ai precedenti campi. Non equivale a prova esaustiva di scrittura di enum, formule o contatori ID.
+- Personal mantiene preferenze per profilo/app/deployment, Home locale con identità della sorgente, navigazione verso le proprie pagine di gestione/consultazione e personalizzazione avanzata da Data View. Larghezze persistenti riportate dall'utente, con residui di usabilità.
+- Launcher desktop e gestione finestra Online dedicata (REV02–04): modalità privata chiaramente distinta dalla modalità Online, ritorno esplicito dalla Home/review ospitata, ripristino finestra Personal a chiusura del processo gestito (best effort X11), senza chiudere il normale browser dell'utente. Non usare indiscriminatamente kill su Chrome.
+- REV05–06: correzione dello stato di modifiche pendenti dopo operazioni CRUD riuscite; una sola barra XLSX con scelta file, drag/drop e ricarica ultimo file ove disponibile. Il selettore nativo Zenity può ricordare il percorso; browser/drop no. Il proprietario ha espresso giudizio grafico positivo sulla REV06 prima di avviare il test ex novo. Le conferme di uscita e il ciclo completo ritorno/chiusura IT/EN restano da verificare sistematicamente.
+- Riesecuzione durante questo checkpoint sulla copia di riferimento REV06: 32 test Python (home, import, preferences, online, shortcut) PASS, più test_m4_home_ui.js e test_m4_crud_dirty.js PASS. Sono test locali con simulazioni; non sono stati eseguiti sul computer del proprietario né su GAS reale.
+- Nessuna protezione con password del Builder aggiunta. Non mascherare la modalità Online come privata e non proteggere indiscriminatamente gli endpoint delle applicazioni già pubblicate. Accessi e perimetro di protezione da progettare separatamente.
+
+### 4. Prossimo intervento
+
+1. Applicare una patch solo documentale nei tre file; commit selettivo e push, poi fast-forward su Hetzner staging e verifica di HEAD, stato servizio, HTTP e corrispondenza dei tre documenti. Non includere altri file eventualmente modificati; niente reset/clean.
+2. Consolidare Personal M4 come baseline separata: inventario effettivo dei sorgenti, test, archivio riproducibile con checksum e decisione sul repository dedicato. Prima di inizializzarlo/pubblicarlo, predisporre esclusioni e controllo di segreti, profili, dati, esportazioni XLSX e artefatti. Non accorpare automaticamente al repository Builder.
+3. Solo dopo aprire M5 in ambiente distinto. Collaudo ex novo su foglio sintetico Registro manutenzioni nell'account di prova Anzalo: nessun comando Bash per l'utente finale. Dall'icona Personal, percorso guidato multilingue che distribuisce codice GAS/manifest nell'app, copia negli appunti, normalizza gli ID, verifica le convalide, guida autorizzazione e deployment, scambia soltanto chiave applicativa e URL /exec, verifica e attiva. Le denominazioni e l'ordine dei passi vanno collaudati con un nuovo utente.
+4. M5 GAS REV01 è solo una proposta sperimentale, con sintassi e mock locali verificati; non installata né pubblicata. Il convertitore storico delle convalide non è incluso nello ZIP dei sorgenti ricevuto. Recuperarlo e verificarne la direzione prima di riutilizzarlo: non trasformare alla cieca le convalide da intervallo del foglio pilota; il motore Personal di riferimento non gestisce in UPDATE le liste statiche. Evitare duplicazione di componenti già collaudati.
+5. Restano aperti: collaudo desktop/ritorno/uscita, convalide e formule CRUD, rimozioni/riordini dello schema, gestione più applicazioni per utente, installer e onboarding completo, verifica traduzioni e ProjectOps. F63 e sviluppi successivi del Builder restano pianificazioni distinte.
+
+**Vincoli permanenti:** niente hardcoding applicativo, token esclusivamente del proprietario (mai documentare credenziali o endpoint individuali), record di prova per test distruttivi, nessuna scrittura di dati in fase di analisi/importazione, GAS autorevole nell'editor. Se una chiave è stata esposta, prevedere rotazione concordata prima di un rilascio effettivo, senza riportarla nei documenti. Separare risultati osservati, test simulati e verifiche ancora da fare.
+
+## CHECKPOINT STORICO F62 — 12/12/2026
 
 Baseline funzionale: `425c7d324950819809a6f78cfa1e78f524c7dd7c` (12/12/2026, data di verifica). Ubuntu, GitHub e Hetzner allineati per i sorgenti versionati; servizio active, HTTP 200. Test cumulativi F61/F62: 21/21 (0,663 s); collaudo F62 dichiarato dall'utente: 7/7. F61 accettata con residui sul ridimensionamento delle colonne.
 
@@ -549,9 +592,9 @@ metadati opzionali `inputMode`, `inputRows`, `helpText`, `columnWidth`, `wrapTex
 
 Commit F62: `91c4706`, `1a2cdf3`, `425c7d3`. Tutti i sette criteri UAT dichiarati PASS.
 
-## Prossimo intervento e vincoli
+## Prossimo intervento e vincoli (pianificazione storica al 12/12/2026)
 
-F56 Personal resta separato alla baseline sperimentale M3 REV14: convergenza con F62 da progettare, non considerare le evoluzioni centrali già portate nel runtime personale. Conservare autonomia del proprietario, segreti locali, metadati generici e sorgente GAS autorevole. Verificare allineamento motore, launcher, import, preferenze, revisione schema e test prima del packaging. Residui: errore intermittente di risposta scrittura nel prototipo, avvio/chiusura e gestione segreti da consolidare.
+Alla data di questo checkpoint storico, F56 Personal era alla baseline sperimentale M3 REV14: convergenza con F62 da progettare, non considerare le evoluzioni centrali già portate nel runtime personale. Conservare autonomia del proprietario, segreti locali, metadati generici e sorgente GAS autorevole. Verificare allineamento motore, launcher, import, preferenze, revisione schema e test prima del packaging. Residui: errore intermittente di risposta scrittura nel prototipo, avvio/chiusura e gestione segreti da consolidare.
 
 F63 proposta: query visuali e viste salvate, definizioni JSON per applicazione con colonne, filtri e ordinamenti; URL `viewer.html?view=SLUG&mode=user` da implementare. Verificare paginazione remota e applicazione dei filtri all'intero dataset, validazione schema e persistenza delle definizioni. Nessun nuovo motore SQL previsto nella prima fase. F64 aggregazioni, F65 relazioni tra schede, F66 dashboard restano ipotesi future. Altri residui: conflitti multiutente, inserimenti simultanei, autorizzazioni reali, larghezze Viewer.
 

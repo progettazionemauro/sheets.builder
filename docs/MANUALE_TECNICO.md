@@ -3,7 +3,56 @@
 > Punto di ingresso ufficiale: [HANDOVER.md](../HANDOVER.md).
 > Per conoscere lo stato corrente, i test conclusi e il prossimo intervento, consultare sempre HANDOVER.md.
 
-## Stato corrente — 12/12/2026
+## Stato corrente — 20/12/2026: integrazione F56.M4 / Builder Online
+
+Il Builder centrale resta sulla linea F61/F62; il raccordo Online è tracciato nei commit `c3de50e`, `9c7ff04`, `efc4f31`. La ricognizione del proprietario mostra quest'ultimo come HEAD locale e riferimento origin; Hetzner risultava allo stesso commit con servizio attivo nell'ultima verifica riportata. Il checkpoint 3+3 dei documenti è in corso. Consultare [HANDOVER](../HANDOVER.md) per evidenze e priorità.
+
+Djungo Personal è un runtime separato; candidato F56.M4.3A REV06. Non confondere la condivisione di una parte dei generatori con l'identità delle release. Il progetto Personal locale non dispone ancora di repository Git. Le verifiche sul sorgente di riferimento e la prova grafica dell'utente non sostituiscono il collaudo di un pacchetto riproducibile.
+
+### Architettura e contratto Personal
+
+```text
+Icona desktop / launcher -> server locale 127.0.0.1 -> frontend Personal
+                                  |
+                                  | HTTPS POST / JSON + token del proprietario
+                                  v
+                         GAS Web App /exec -> Google Sheet privato
+
+Home Personal -> finestra Chrome dedicata -> Builder Online (Hetzner)
+               <- ritorno gestito locale <-
+```
+
+Componenti Personal di riferimento: `personal_launcher.py`, `runtime.py`, `personal_runtime.py`, `gas_connector.py`, `personal_config.py`, `personal_preferences.py`, `personal_import.py`, `personal_import.html`, `personal_recent.py`, `personal_online.py`, `personal_browser.py`, `install_personal_shortcut.py`. Il codice comune del Builder è riusato nel runtime locale; il suo allineamento deve essere attestato file per file prima di aggiornare il riferimento di versione.
+
+Il GAS Personal usa le Script Properties ACCESS_TOKEN, SPREADSHEET_ID, SHEET_NAME. Le operazioni supportate nella baseline di riferimento sono health, source, view, getById, insert, update, delete. GET di servizio dati non supportato; il token non deve essere trasmesso in URL o reso pubblico. La modalità source, autenticata e in sola lettura, restituisce spreadsheetId, spreadsheetName, sheetId, sheetName e headers. Un sheetId pari a zero è valido. Il nome o le intestazioni non sono un identificativo sufficiente. Il manifest Personal di riferimento usa lo scope spreadsheets ed esecuzione come proprietario; l'accesso applicativo dipende dal token, non dalla condivisione pubblica del foglio.
+
+Se source restituisce MODE_NOT_ALLOWED, verificare sia codice nell'editor sia versione del deployment pubblicato e corrispondenza dell'endpoint del client. Un test interno doPost e una lettura via view non attestano che il deployment esponga source. Non rigenerare il token e non creare deployment inutili per diagnosticare un errore dello schema locale.
+
+**Perimetro della riservatezza:** il requisito di condivisione pubblica del foglio descritto nel paragrafo 2.1 riguarda il percorso di esportazione via URL del Builder. Non è un requisito di Personal: l'utente può esportare manualmente un XLSX dal proprio foglio e utilizzare il backend autenticato. Il badge Personal/Privata descrive la modalità; non è garanzia assoluta di sicurezza, e il Builder Online non è password-protetto da questa implementazione.
+
+### Evoluzione dello schema e persistenza
+
+Nel Personal, il file schema.json è la base, non necessariamente lo schema attivo. `personal_preferences.py` conserva la configurazione per app/deployment/profilo locale; la chiave file deriva dall'endpoint e dallo schema base, non dal token. All'evoluzione, conserva la configurazione precedente e le preferenze compatibili. Il nuovo schema non è attivato dalla semplice lettura live di colonne.
+
+`personal_import.py`: analisi XLSX, confronto additivo con lo schema corrente, verifica intestazioni e scheda, verifica degli identificativi della sorgente (quando già vincolati) e ID come prima colonna. Il fingerprint comprende hash del file, scheda scelta, configurazione corrente e metadati sorgente; l'attivazione ricalcola il piano e richiede il fingerprint corrispondente. Provenienza dell'XLSX attestata dall'utente, non garantita dall'hash o da intestazioni identiche. Il processo modifica la configurazione locale, non i record Google. Rimozioni, riordini e modifiche tecniche incompatibili non rientrano nell'attivazione additiva della M4.
+
+`personal_recent.py`: la scelta nativa Zenity valida il file e ricorda il percorso nel profilo locale; ricarica legge i byte attuali, non una copia precedente. La scelta browser e il drag/drop non espongono il percorso originale al runtime: non inventare un percorso né sovrascrivere quello ricordato. Una sola barra XLSX, controllo estensione/dimensioni, rifiuto di drop multiplo e prevenzione della navigazione accidentale sono il riferimento REV06.
+
+### Ciclo di vita della finestra Online e modifiche non salvate
+
+`personal_online.py` avvia con subprocess.Popen un processo browser dedicato, in modalità app, con profilo temporaneo isolato. Non riusa né deve terminare le normali finestre Chrome. La capability di ritorno monouso è un nonce distinto dal token GAS, inviato nel fragment, conservato nel profilo dedicato e destinato all'endpoint locale di ritorno. Non inviare le credenziali Personal a Hetzner. Alla fine del processo, un watcher richiede il ripristino della Home tramite funzioni X11 e ripulisce il profilo; il focus è best effort. Il normale passaggio Alt+Tab non deve essere interpretato come uscita.
+
+Le pagine ospitate docs/generate.html e docs/review.html espongono l'indicatore Online e, quando avviate da Personal, il collegamento di ritorno. La Home non richiede salvataggi; la review confronta JSON.stringify(builderState) con reviewBaseline e chiede conferma solo quando rileva modifiche pendenti. Il valore di baseline deve rappresentare lo stato caricato/salvato; confrontare riferimenti di oggetti JavaScript non sarebbe sufficiente. Il test hosted verifica il comportamento delle pagine ospitate, non tutte le pagine generate.
+
+Personal REV05 corregge il dirty-state del CRUD, distinguendo dati ancora da salvare, operazioni riuscite e fallite; un UPDATE riuscito non deve produrre un falso avviso di uscita. Gli errori di socket dovuti a disconnessione mentre si invia una risposta sono gestiti senza ritentare automaticamente una scrittura. Verifiche effettive di chiusura, focus, accessibilità e regressioni IT/EN da completare. La patch corrispondente al generatore centrale non risulta nei commit acquisiti del Builder: verificarne lo stato separatamente.
+
+### Distribuzione e onboarding
+
+Il Builder continua a seguire Ubuntu -> GitHub -> Hetzner staging e l'aggiornamento dei tre documenti. Personal non viene installato su Hetzner con questo deploy. Prevedere un checkpoint sorgenti Personal senza segreti, test, checksum e successiva gestione versione/pacchetto dedicati; il percorso attuale via patch non è ancora una release riproducibile.
+
+M5 (non implementata nel client): dal desktop l'utente deve poter creare una nuova applicazione, copiare GAS e manifest forniti dall'app, preparare ID statici, verificare/normalizzare convalide, inizializzare una chiave e pubblicare un endpoint, verificare e aprire l'app. I soli due valori da trasferire nel collegamento manuale sono chiave e URL /exec; l'ID del Google Sheet va rilevato dal Setup. Il convertitore storico non è stato acquisito e va valutato prima dell'integrazione; il pilot usa già convalide da intervallo. Il GAS M5 REV01 sperimentale non è un deployment collaudato. Il wizard deve essere guidato e tradotto; nessun Bash richiesto all'utente finale.
+
+## Stato storico — 12/12/2026
 
 Baseline funzionale: `425c7d324950819809a6f78cfa1e78f524c7dd7c` (12/12/2026, data di verifica). Ubuntu, GitHub e Hetzner allineati per i sorgenti versionati; servizio active, HTTP 200. Test cumulativi F61/F62: 21/21 (0,663 s); collaudo F62 dichiarato dall'utente: 7/7. F61 accettata con residui sul ridimensionamento delle colonne.
 
@@ -42,7 +91,7 @@ La produzione è separata e non deve essere modificata durante lo sviluppo.
 Djungo privilegia gli endpoint nativi di esportazione di Google Sheets
 senza dipendere dalle Google Drive API o Google Sheets API con OAuth.
 
-**Requisito operativo:** il documento sorgente deve essere condiviso
+**Requisito operativo del percorso Builder via URL (non Personal né XLSX locale):** il documento sorgente deve essere condiviso
 con l'impostazione "Chiunque abbia il link — Visualizzatore",
 con esportazione consentita.
 
@@ -800,8 +849,8 @@ metadati opzionali `inputMode`, `inputRows`, `helpText`, `columnWidth`, `wrapTex
 
 Dopo aggiornamenti al generatore rigenerare le applicazioni interessate. I 21 test cumulativi includono controlli strutturali e simulazione JavaScript; non sostituiscono il collaudo reale. La navigazione, la terminologia, la modalità semplificata, lo shortcut, la conservazione della modalità e l'assenza di regressioni F61 sono state accettate dal proprietario.
 
-## Sviluppi pianificati e limiti residui
+## Sviluppi pianificati e limiti residui (pianificazione storica al 12/12/2026)
 
-F56 Personal resta separato alla baseline sperimentale M3 REV14: convergenza con F62 da progettare, non considerare le evoluzioni centrali già portate nel runtime personale. Conservare autonomia del proprietario, segreti locali, metadati generici e sorgente GAS autorevole. Verificare allineamento motore, launcher, import, preferenze, revisione schema e test prima del packaging. Residui: errore intermittente di risposta scrittura nel prototipo, avvio/chiusura e gestione segreti da consolidare.
+Alla data di questo checkpoint storico, F56 Personal era alla baseline sperimentale M3 REV14: convergenza con F62 da progettare, non considerare le evoluzioni centrali già portate nel runtime personale. Conservare autonomia del proprietario, segreti locali, metadati generici e sorgente GAS autorevole. Verificare allineamento motore, launcher, import, preferenze, revisione schema e test prima del packaging. Residui: errore intermittente di risposta scrittura nel prototipo, avvio/chiusura e gestione segreti da consolidare.
 
 F63 proposta: query visuali e viste salvate, definizioni JSON per applicazione con colonne, filtri e ordinamenti; URL `viewer.html?view=SLUG&mode=user` da implementare. Verificare paginazione remota e applicazione dei filtri all'intero dataset, validazione schema e persistenza delle definizioni. Nessun nuovo motore SQL previsto nella prima fase. F64 aggregazioni, F65 relazioni tra schede, F66 dashboard restano ipotesi future. Altri residui: conflitti multiutente, inserimenti simultanei, autorizzazioni reali, larghezze Viewer.

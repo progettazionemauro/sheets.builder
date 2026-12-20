@@ -2,7 +2,18 @@
 
 Build reusable data management and consultation applications from Google Sheets URLs or exported spreadsheets.
 
-## Current checkpoint — 2026-12-12
+## Current checkpoint — 2026-12-20 (F56.M4 / Builder Online integration)
+
+- **Hosted Sheet Builder:** local functional HEAD `efc4f31` on `level-b-persistent-backend`, matching the local tracking ref. Includes `c3de50e` (Online indicator), `9c7ff04` (explicit return to Personal) and `efc4f31` (confirmation only for unsaved review changes). Last reported Hetzner check: same commit, service active. Final remote and documentation synchronization is still to be verified.
+- **Djungo Personal:** separate experimental desktop runtime, F56.M4.3A REV06 candidate, in `~/Scrivania/djungo-test/djungo-f56-m4`. No local Git repository detected on the owner's machine. The Personal source tree is not deployed to Hetzner as part of this Builder checkpoint.
+- Personal connects to the owner's Google Apps Script web app using an authenticated HTTPS POST/JSON protocol; the Google Sheet remains the data source. The local Home, configuration, CRUD and consultation work with the Personal runtime, not the hosted Builder's application registry.
+- M4 adds authenticated source discovery, explicit additive schema activation from an XLSX export, retained field preferences, local XLSX path reuse (native selection only), a single import bar with drag/drop, and managed Online Builder navigation. The owner reported successful source discovery and visible new fields; graphical acceptance of the latest import bar was positive. A complete regression pass and a reproducible Personal release package are still pending.
+- Online and Personal modes are distinct. A mode label is informational, not access control. The Online Builder has not acquired password protection in this checkpoint.
+- Next: consolidate the three documents, verify Ubuntu/GitHub/Hetzner staging alignment, then archive/version Personal M4 separately. F56.M5 is a first-run guided creation flow from the desktop icon, including bundled GAS code and manifest; it is not yet a delivered feature.
+
+See [HANDOVER](HANDOVER.md) for precise evidence, remaining tests and release boundaries, and the [technical manual](docs/MANUALE_TECNICO.md) for implementation details. The F61/F62 baseline below remains valid historical context.
+
+## Historical checkpoint — 2026-12-12
 
 Functional baseline: `425c7d324950819809a6f78cfa1e78f524c7dd7c`. Builder sources synchronized across Ubuntu, GitHub and Hetzner staging; service active, HTTP 200. F61/F62: 21 automated tests passed; F62 user acceptance: 7/7. F61 column-width persistence accepted with remaining improvements. See [operational handover](HANDOVER.md), [technical manual](docs/MANUALE_TECNICO.md) and [user guide](docs/DJUNGO_USER_GUIDE.md). Older dated sections below are historical.
 
