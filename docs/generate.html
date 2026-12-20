@@ -211,13 +211,48 @@ th { background: #dce8e5; color: #24434b; }
 </head>
 
 <body>
-<p id="djungoOnlineMode" hidden style="margin:8px 0 14px;padding:8px 12px;border-left:4px solid #28766e;background:#dce8e5;color:#24434b;font-weight:700;">Djungo Sheet Builder · Online</p>
+<div id="djungoOnlineMode" hidden style="position:sticky;top:0;z-index:100;margin:8px 0 14px;padding:8px 12px;border-left:4px solid #28766e;background:#dce8e5;color:#24434b;font-weight:700;">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+    <span>Djungo Sheet Builder · Online</span>
+    <a id="djungoPersonalReturn" hidden referrerpolicy="no-referrer" style="background:#234d56;color:white;border-radius:6px;padding:10px 16px;text-decoration:none;" href="#">Return to Djungo Personal</a>
+  </div>
+</div>
 <script>
-  // Hosted Builder only: a common template reused on localhost must not be labelled online.
-  if (location.protocol === "https:" &&
-      !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
-    document.getElementById("djungoOnlineMode").hidden = false;
+(() => {
+  // The return capability exists only in the dedicated Personal browser profile.
+  if (location.protocol !== "https:" ||
+      ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return;
+  document.getElementById("djungoOnlineMode").hidden = false;
+  const link = document.getElementById("djungoPersonalReturn");
+  const key = "djungo.personal.return.v1";
+  const valid = value => /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/personal\/online\/return\/[0-9a-f]{64}$/.test(value || "");
+  const params = new URLSearchParams(location.hash.slice(1));
+  let callback = params.get("djungoReturn");
+  try {
+    if (callback !== null) {
+      localStorage.removeItem(key);
+      if (valid(callback)) localStorage.setItem(key, callback);
+    } else {
+      callback = localStorage.getItem(key);
+    }
+  } catch (_) { /* Current page still works if browser storage is unavailable. */ }
+  if (params.has("djungoReturn")) {
+    params.delete("djungoReturn");
+    history.replaceState(null, "", location.pathname + location.search + (params.size ? "#" + params : ""));
   }
+  if (!valid(callback)) return;
+  const italian = () => (window.DjungoI18n?.getLanguage() || document.documentElement.lang || navigator.language).startsWith("it");
+  const translate = () => { link.textContent = italian() ? "Torna a Djungo Personal" : "Return to Djungo Personal"; };
+  link.href = callback;
+  link.hidden = false;
+  translate();
+  window.addEventListener("djungo-language-changed", translate);
+  link.addEventListener("click", event => {
+    if (!confirm(italian()
+        ? "Hai salvato il lavoro online? Vuoi tornare a Djungo Personal?"
+        : "Have you saved your online work? Return to Djungo Personal?")) event.preventDefault();
+  });
+})();
 </script>
 
 
