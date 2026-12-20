@@ -241,6 +241,15 @@ th { background: #dce8e5; color: #24434b; }
   </style>
 </head>
 <body>
+<p id="djungoOnlineMode" hidden style="margin:8px 0 14px;padding:8px 12px;border-left:4px solid #28766e;background:#dce8e5;color:#24434b;font-weight:700;">Djungo Sheet Builder · Online</p>
+<script>
+  // Hosted Builder only: a common template reused on localhost must not be labelled online.
+  if (location.protocol === "https:" &&
+      !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
+    document.getElementById("djungoOnlineMode").hidden = false;
+  }
+</script>
+
 
   <h1><span data-i18n="review.title">Customize</span><span id="reviewAppTitle"></span> <span class="badge" data-i18n="review.badge">customer flow</span></h1>
   <p class="muted hero-note" data-i18n="review.intro">
