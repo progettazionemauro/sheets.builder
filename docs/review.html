@@ -277,10 +277,11 @@ th { background: #dce8e5; color: #24434b; }
   link.hidden = false;
   translate();
   window.addEventListener("djungo-language-changed", translate);
+  // Use the existing Review dirty-state guard, not a generic save reminder.
   link.addEventListener("click", event => {
-    if (!confirm(italian()
-        ? "Hai salvato il lavoro online? Vuoi tornare a Djungo Personal?"
-        : "Have you saved your online work? Return to Djungo Personal?")) event.preventDefault();
+    if (typeof reviewConfirmLeave !== "function" || !reviewConfirmLeave()) {
+      event.preventDefault();
+    }
   });
 })();
 </script>

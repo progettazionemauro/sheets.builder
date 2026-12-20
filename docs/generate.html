@@ -247,11 +247,7 @@ th { background: #dce8e5; color: #24434b; }
   link.hidden = false;
   translate();
   window.addEventListener("djungo-language-changed", translate);
-  link.addEventListener("click", event => {
-    if (!confirm(italian()
-        ? "Hai salvato il lavoro online? Vuoi tornare a Djungo Personal?"
-        : "Have you saved your online work? Return to Djungo Personal?")) event.preventDefault();
-  });
+  // Home has no configuration to save: return directly.
 })();
 </script>
 
