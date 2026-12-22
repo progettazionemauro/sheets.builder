@@ -3,7 +3,33 @@
 > Punto di ingresso ufficiale: [HANDOVER.md](../HANDOVER.md).
 > Per conoscere lo stato corrente, i test conclusi e il prossimo intervento, consultare sempre HANDOVER.md.
 
-## Stato corrente — 20/12/2026: integrazione F56.M4 / Builder Online
+## Stato corrente — 22/12/2026: F56.M5.3 REV02 / creazione e aggiornamento nativi
+
+Personal M5 resta un'applicazione locale autonoma. Il Builder centrale mantiene il proprio ciclo Ubuntu → GitHub → Hetzner staging (ultimo checkpoint verificato dal proprietario `9cf0fc5`). La trisincronia corrente aggiorna i tre documenti e la correzione Review condivisa; non installa il runtime Personal su Hetzner. Consultare HANDOVER per evidenze e stato.
+
+### Contratto nativo GAS
+
+- `health`: versione backend e setup; `source`: spreadsheetId, spreadsheetName, sheetId, sheetName, headers. `schema`: stessa identità più fields, con header, type, options e metadati formula quando disponibili. Autenticazione via chiave applicativa; nessuna chiave nei documenti.
+- La preparazione normalizza ID statici positivi univoci e convalide uniformi; in caso di ID commerciale non convertibile l'utente rinomina la colonna. Rilevamento/conversione di convalide da intervallo con conferma esplicita. Il tipo tecnico int, string, date, enum o computed proviene dai metadati, non da convenzioni per nomi di colonne (salvo ID tecnico). I decimali e i valori misti sono string per evitare coercizioni indesiderate. Limiti e regole non equivalgono a supporto di ogni formula possibile.
+- Il wizard M5 distribuisce un modello GAS con manifest, non pubblica automaticamente il progetto. Proprietario e deployment app web sono indipendenti; l'editor è autorevole. Il modello REV04 permette creazione nativa e risoluzione di menu da intervallo in sola lettura. L'utility REV01 menu da valori univoci è separata e non ancora incorporata nel modello: riconciliare la copia effettiva con l'editor prima di pubblicare una nuova release.
+
+### Registrazione, revisione e preferenze
+
+- `personal_catalog.py`: registrazione locale per identità verificata, separazione delle credenziali, listener indipendente e adattamento di schema nativo a Builder State. Il ticket di creazione è invalidato da variazioni dei metadati. `personal_draft.py`: bozza locale recuperabile; nessun XLSX necessario per le app native.
+- `personal_schema_update.py`: confronto schema attivo e schema GAS, riconciliazione dei campi, verifica di identità/header e ID. Nuove colonne e modifiche tecniche/enum sono ammesse; rimozioni e riordini bloccati. Le preferenze di presentazione compatibili si conservano per nome; le proprietà tecniche vengono dalla sorgente. I colori sono conservati per le opzioni ancora presenti.
+- `POST /personal/schema/inspect` (sola lettura) e `POST /personal/schema/activate` (scrittura locale): verifica origin/sessione, conferma e fingerprint SHA-256 su configurazione corrente, sorgente e metadati; all'attivazione il server ricalcola la proposta sotto RLock. Se cambia la revisione, rifiuta. Il lock protegge lo stato locale, non impedisce modifiche concorrenti esterne di Google Sheets. Nessuna scrittura GAS in fase di aggiornamento.
+- `/personal/source` REV02: confronta sia intestazioni sia metadati nativi; espone `native_structure_status` (current/changed/blocked/unavailable). Uno stato unavailable non è una conferma di allineamento. La Home mostra il comando solo quando c'è una differenza applicabile, oppure dettaglio/riprova quando appropriato. Nessun controllo duplicato; il Builder Online resta separato, in fondo alla Home.
+- Le applicazioni impiantate via XLSX mantengono il proprio import legacy. Il nuovo flusso non richiede una nuova chiave, un nuovo deployment o una ricreazione dell'applicazione.
+
+### Dato immutabile e presentazione indipendente
+
+`computed` e `locked` descrivono il campo dal punto di vista tecnico e impediscono di renderlo scrivibile. `displayType` è una preferenza del Viewer (text/link/image/geo). Il Review disabilita la scelta solo nel caso tecnico protetto `locked && computed && type === "int"`, coerente con il generatore e la persistenza esistenti. Un campo calcolato di tipo computed può quindi essere mostrato su mappa senza comparire nel modulo di inserimento. Nessun hardcoding sul campo Posizione. Il parser geografico richiede un valore in formato supportato: la mappa effettiva resta da verificare su record reali.
+
+### Collaudo e distribuzione
+
+115 test Python e 9 script Node eseguiti sulla copia di riferimento Personal (22/12/2026), tutti PASS. Il nuovo test Review centrale esercita rendering e binding DOM simulati, non sostituisce il test browser dello staging. Collaudo positivo dell'utente sul flusso M5.3 REV02; non significa verifica esaustiva delle scritture CRUD o equivalenza GAS editor/deployment. Archiviare i sorgenti effettivi Personal senza profili/token, registri operativi o dati; verificare checksum. Per il Builder usare checkpoint/publish esistenti con file autorizzati e staging; non modificare produzione o GAS centrale.
+
+## Stato storico — 20/12/2026: integrazione F56.M4 / Builder Online
 
 Il Builder centrale resta sulla linea F61/F62; il raccordo Online è tracciato nei commit `c3de50e`, `9c7ff04`, `efc4f31`. La ricognizione del proprietario mostra quest'ultimo come HEAD locale e riferimento origin; Hetzner risultava allo stesso commit con servizio attivo nell'ultima verifica riportata. Il checkpoint 3+3 dei documenti è in corso. Consultare [HANDOVER](../HANDOVER.md) per evidenze e priorità.
 

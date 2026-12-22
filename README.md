@@ -2,7 +2,17 @@
 
 Build reusable data management and consultation applications from Google Sheets URLs or exported spreadsheets.
 
-## Current checkpoint — 2026-12-20 (F56.M4 / Builder Online integration)
+## Current checkpoint — 2026-12-22 (F56.M5.3 REV02 / Personal native schema)
+
+- **Builder:** last owner-verified Ubuntu/GitHub/Hetzner staging checkpoint was `9cf0fc5` (20 December: service active, HTTP 200). This new checkpoint adds a narrowly scoped shared Review change: presentation preferences for calculated fields, while preserving the protected technical ID. Verify the new commit and staging before claiming synchronization.
+- **Personal:** separate experimental desktop application in `~/Scrivania/djungo-test/djungo-f56-m5`, candidate F56.M5.3 REV02, accepted positively by the owner after the GUI refinements. Guided setup, independent local application registrations, draft recovery, authenticated native creation and schema update from Google Sheets; XLSX is no longer needed for these native flows.
+- Google Sheets is the data source; GAS editor, deployed web app and bundled template are distinct. Personal M5.2 REV04 supplies authenticated `source` and `schema`; M5.3 updates local configuration only. No GAS redeployment is required for M5.3. The separate menu-from-values utility has been tested by the owner but is not yet incorporated into the bundled onboarding GAS.
+- Personal automated reference tests: 115 Python tests and 9 JavaScript test scripts passed (22 December), using simulated GAS. Actual Places / Strange Places user acceptance was positive; full real-sheet CRUD and deployment equivalence remain to be verified.
+- Release boundary: consolidate Builder sources and the three documents via existing `checkpoint.sh` / staging; retain a separate source-only Personal archive and reconcile the GAS editor separately. Do not copy credentials, registries, XLSX data or user profiles to GitHub or Hetzner.
+
+See [HANDOVER](HANDOVER.md) and [technical manual](docs/MANUALE_TECNICO.md). Lower dated sections are historical.
+
+## Historical checkpoint — 2026-12-20 (F56.M4 / Builder Online integration)
 
 - **Hosted Sheet Builder:** local functional HEAD `efc4f31` on `level-b-persistent-backend`, matching the local tracking ref. Includes `c3de50e` (Online indicator), `9c7ff04` (explicit return to Personal) and `efc4f31` (confirmation only for unsaved review changes). Last reported Hetzner check: same commit, service active. Final remote and documentation synchronization is still to be verified.
 - **Djungo Personal:** separate experimental desktop runtime, F56.M4.3A REV06 candidate, in `~/Scrivania/djungo-test/djungo-f56-m4`. No local Git repository detected on the owner's machine. The Personal source tree is not deployed to Hetzner as part of this Builder checkpoint.

@@ -10,7 +10,38 @@ Prima di riprendere qualsiasi attività su Djungo:
 3. Non ripetere verifiche già documentate, salvo modifiche che ne invalidino i risultati.
 4. Al termine di ogni capitolo aggiornare stato, decisioni, test e prossimo passo.
 
-## CHECKPOINT CORRENTE — F56.M4 / RACCORDO BUILDER ONLINE — 20/12/2026
+## CHECKPOINT CORRENTE — F56.M5.3 REV02 / PERSONAL NATIVO — 22/12/2026
+
+**Stato:** checkpoint di consolidamento, non rilascio del prodotto finale. L'utente ha giudicato ottimale la REV02 dopo il collaudo grafico. Restano affinamenti e un ciclo CRUD completo su dati di prova. Non modificare la produzione.
+
+### 1. Trisincronia 3+3 e perimetro
+
+- Ultimo allineamento Builder documentato dal proprietario: branch `level-b-persistent-backend`, commit `9cf0fc553acb802021e32046734d28211af6a7d2`; `checkpoint.sh --run` ha riportato GitHub e staging allineati, servizio active e precedente verifica HTTP 200. I tre documenti sincronizzati sono README.md, HANDOVER.md e docs/MANUALE_TECNICO.md.
+- Questo checkpoint propone solo i tre documenti e la correzione condivisa di `docs/review.html` con il test `tests/test_djungo_computed_review.js`. Il resto dei generatori e il GAS centrale non vengono modificati. La correzione dirty-state CRUD per il generatore centrale, già aperta nel checkpoint M4, non viene implicitamente distribuita.
+- Eseguire `git apply --check`, il test Node, `./checkpoint.sh --dry-run` e, dopo controllo dei file autorizzati, `./checkpoint.sh --run`. Verificare esito e HEAD effettivi Ubuntu/GitHub/Hetzner. Non attestare la nuova sincronizzazione finché non è disponibile l'output.
+- Personal è separato dal repository Builder e resta in `~/Scrivania/djungo-test/djungo-f56-m5`; il riferimento iniziale della copia comune è `686e244bb31f634c42a93255a7497e23985c71a9`, con successive patch Personal. Non attribuire a Personal l'HEAD del Builder. Archiviare i sorgenti effettivi sul computer del proprietario, senza profili, dati o segreti, con checksum e test. Nessun deploy Personal su Hetzner.
+
+### 2. Evoluzione Personal M5
+
+- M5.1: nuova applicazione dal launcher desktop, wizard multilingue, GAS/manifest forniti dall'app, autorizzazioni Google, normalizzazione ID, chiave e URL /exec. Se esiste già un campo ID commerciale non normalizzabile, chiedere di rinominarlo senza perdere i valori. Normalizzazione con verifica delle convalide e conversione facoltativa dei menu da intervallo in liste autonome; niente sovrascrittura silenziosa e conferma esplicita.
+- M5.2: bozze recuperabili, catalogo di più applicazioni indipendenti e configurazioni isolate. REV04 acquisisce `schema` autenticato dal GAS, senza passaggio XLSX; ticket di creazione vincolato a identità e metadati, riacquisiti prima della registrazione. Il percorso legacy XLSX rimane per le applicazioni che lo usavano.
+- M5.3 REV01: aggiornamento nativo da Google Sheets per applicazioni create da GAS. Analisi di colonne, tipi, formule e opzioni enum; aggiunte e variazioni tecniche supportate senza ricreare l'app. Rimozioni/riordini bloccati. Conferma e fingerprint di revisione ricalcolata prima dell'attivazione locale. Conservazione delle personalizzazioni compatibili (stesso tipo per ordinamento/visualizzazione, colori delle opzioni ancora presenti, etichette e visibilità compatibili). Nessuna scrittura sul foglio.
+- M5.3 REV02: controllo automatico della struttura sulla Home e al ritorno del focus, inclusi aggiornamenti dei menu con intestazioni identiche; un solo comando contestuale, assente quando allineato. Stato di errore distinto da assenza di modifiche. Builder Online in fondo. Il campo calcolato può essere visualizzato come posizione geografica, link, immagine o testo nella consultazione, ma resta non scrivibile; ID tecnico resta protetto. Correzione della stessa selezione nel Review centrale da sincronizzare con questo checkpoint.
+- Pilot effettivo: documento Places, scheda Strange Places. ID commerciali conservati tramite rinomina (id_geo); ID tecnico numerico separato. Creazione senza XLSX riuscita; dopo nuova formula Posizione (da Latitudine/Longitudine) e menu a tendina su Nome internazionale, Nazione, Continente, rilevamento 15 colonne contro 14 attive, quindi passaggio al flusso di aggiornamento nativo. Il proprietario ha accettato positivamente la REV02. Non dedurre da questo l'esito di tutti i test CRUD, la precisione della mappa o la corrispondenza byte per byte del GAS pubblicato.
+
+### 3. GAS autorevole, codice distribuito e utility
+
+- Il modello integrato è `google/onboarding/DjungoPersonal.gs` con manifest `google/onboarding/appsscript.json` in Personal. Health previsto: `setupRevision=F56.M5.2-REV04`; SHA256 del modello di riferimento `7b291f1adad89e69a70a0c10c85d2e716c98ea4e26ae2814f0db1dbfc9d8394c`. Questo hash non attesta il sorgente nell'editor né la versione pubblicata. Il proprietario ha completato il nuovo deployment M5.2 per consentire schema; nessun ulteriore deployment richiesto da M5.3.
+- Utility indipendente `DjungoMenuDaValori.gs` REV01, funzione `djungoCreaMenuDaValori`, provata con successo dal proprietario. Ricava opzioni uniche da dati testuali, anteprima e conferma, non sovrascrive convalide, rifiuta formule e ID, ricontrolla prima di applicare. Da mantenere separata dalla normalizzazione; non ancora inclusa nel modello GAS integrato. Recuperare copia effettiva dell'editor e voce menu eventualmente aggiunta, confrontare con il modello, quindi integrare in un checkpoint dedicato. Non sovrascrivere a priori il GAS attivo e non esportare proprietà script o token.
+
+### 4. Evidenze e prossimi passi
+
+- Verifiche sulla copia di riferimento il 22/12/2026: 115 test Python PASS; 9 script Node PASS (test_m4_crud_dirty, test_m4_home_ui, test_m4_source_gas, test_m52_native_gas, test_m53_computed_review, test_m53_native_ui, test_m5_normalization, test_m5_onboarding_ui, test_m5_source_ids). Sono simulazioni/locali, non un collaudo completo del deployment reale.
+- Verificare il nuovo HEAD di staging, integrità dei documenti e HTTP; archiviare il tree Personal effettivo e riconciliare il GAS autorevole dell'editor e il deployment. Conservare il risultato del collaudo in questo checkpoint senza duplicare i segreti.
+- Residui: utility nel menu GAS generico; robustezza/formule e ID per inserimenti massivi, CRUD su record di prova, rimozioni/riordini, installer e semplificazione UX Online, verifica traduzioni, ProjectOps e capitoli Builder successivi. Non condizionare il rilascio delle correzioni già accettate a questi affinamenti; non dichiararli già implementati.
+- Parallelo didattico permanente: esempi sul codice effettivo e domanda di comprensione direttamente in fondo alla risposta, con opzione «Non rispondo, proseguiamo». Nessun invio automatico a una nuova chat.
+
+## CHECKPOINT STORICO — F56.M4 / RACCORDO BUILDER ONLINE — 20/12/2026
 
 **Stato:** consolidamento documentale in corso, non rilascio del prodotto finale. La F56.M4 è il candidato da archiviare prima della M5. Non modificare la produzione.
 

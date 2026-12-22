@@ -663,7 +663,7 @@ th { background: #dce8e5; color: #24434b; }
               </select>`}
         </td>
         <td>
-          <select data-key="displayType" data-index="${idx}" ${field.locked && field.computed ? "disabled" : ""}>
+          <select data-key="displayType" data-index="${idx}" ${field.locked && field.computed && field.type === "int" ? "disabled" : ""}>
             ${[
               ["text", "Text", "review.display_text"],
               ["link", "Link", "review.display_link"],
@@ -913,7 +913,7 @@ th { background: #dce8e5; color: #24434b; }
       const field = builderState.fields[idx];
 
       if (key === "type" || key === "name" ||
-          (key === "displayType" && field.locked && field.computed)) {
+          (key === "displayType" && field.locked && field.computed && field.type === "int")) {
         return;
       }
 
