@@ -36,7 +36,7 @@ allowed_source() {
 allowed_docs() {
     case "$1" in
         README.md|HANDOVER.md|PROJECT_STATE_DUMP.md|\
-        docs/MANUALE_TECNICO.md)
+        docs/MANUALE_TECNICO.md|docs/DJUNGO_PERSONAL_USER_GUIDE.md)
             return 0 ;;
         *)
             return 1 ;;

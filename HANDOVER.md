@@ -10,7 +10,32 @@ Prima di riprendere qualsiasi attività su Djungo:
 3. Non ripetere verifiche già documentate, salvo modifiche che ne invalidino i risultati.
 4. Al termine di ogni capitolo aggiornare stato, decisioni, test e prossimo passo.
 
-## CHECKPOINT CORRENTE — F56.M5.3 REV02 / PERSONAL NATIVO — 22/12/2026
+## CHECKPOINT CORRENTE — F56.M5.5 REV03 / PERSONAL — 25/12/2026
+
+**Stato:** chiusura funzionale Personal approvata dal proprietario; consolidamento documentale e versione dei sorgenti da verificare sulla macchina del proprietario. Non è un rilascio commerciale né un deployment Cloud. Riferimento: [Manuale utente Personal](docs/DJUNGO_PERSONAL_USER_GUIDE.md).
+
+### 1. Baseline e perimetro 3+3
+
+- Personal: `~/Scrivania/djungo-test/djungo-f56-m5`, riferimento comune `686e244bb31f634c42a93255a7497e23985c71a9`, patch successive fino a M5.5 REV03. Archiviare i sorgenti effettivi con manifest SHA-256 e confronto rispetto alla copia di riferimento. Non includere profili, sessioni, chiavi, registro app, dati operativi o repository .git; eventuali divergenze vanno riconciliate esplicitamente. I piccoli fixture sintetici del test sono sorgenti di collaudo.
+- Builder: `~/Scrivania/sheet-builder`, branch `level-b-persistent-backend`, GitHub `progettazionemauro/sheets.builder`, staging `/opt/sheets.builder` / builder.sgbh.org. Aggiornare README, HANDOVER, MANUALE_TECNICO più il nuovo manuale utente Personal, verificare diff e dry-run del checkpoint esistente. Non attestare HEAD, push, HTTP o staging nuovi prima dell'output effettivo. Non toccare produzione. Non trasferire adesso il runtime Personal su staging.
+- GAS rimane il backend deliberatamente canonico per Personal e Cloud; esclusa la sostituzione con Sheets API/OAuth. Editor, modello distribuito e deployment /exec sono distinti; nessun aggiornamento automatico. Il modello di riferimento `google/onboarding/DjungoPersonal.gs` dichiara `F56.M5.2-REV04`, SHA256 `0030c1e2c219ccddaf8f92f0dd28cbaf2df6c065c9923a0dd4f2b8840e632571`; manifest `fcfcaf2fe657dbf886cfc4633492d5f183977f04a4b1f8c8d48b87faa146d5ee`. La revisione dichiarata da health non identifica byte per byte modifiche successive. Il modello ora integra l'utility separata Crea menu a tendina da valori; la copia di ogni utente può differire. Non copiare proprietà script o dati.
+
+### 2. Funzionalità consolidate dopo M5.3
+
+- M5.4 REV01–03: viste salvate per app, colonne selezionabili e riordinabili, larghezze, filtri AND sulle righe, vista predefinita e anteprima dinamica senza salvataggio implicito. Catalogo trasversale raggruppato per app/documento/scheda, apertura, ricerca e rimozione. Il foglio rimane sorgente; viste e preferenze sono locali.
+- M5.4 REV04–09: guida onboarding più chiara (manifest, copia in Drive, descrizione deployment, chiave e avviso del browser), utility menu indipendente, ripristino collegamento già esistente, stato struttura senza aggiornamento ciclico, home orientata alla nuova applicazione, scelta esplicita nuova configurazione/bozza, reset credenziali di bozza, guide/formule con collegamento configurabile. Gli aggiornamenti nativi compatibili non richiedono XLSX o deployment.
+- M5.4 REV10–15: catalogo con eliminazione vista, password dell'area riservata, indicazione visibilità singola distinta dallo stato della sessione, ricerca dinamica, recupero con codice, reset distruttivo delle sole viste riservate con conferma esplicita, menu visibilità coerente con lo stato effettivo. Password unica locale; sessione fino a 30 minuti. Non è controllo di accesso per record o dati del foglio.
+- M5.5 REV01: pubblicazione autonoma in sola lettura tramite listener loopback separato dalle API di amministrazione, token URL di pubblicazione revocabile, scope legato alla vista/configurazione. Non espone token GAS. Modifica o restrizione della vista invalida la pubblicazione.
+- M5.5 REV02: filtri dinamici per colonna e ordinamento via GAS prima della paginazione su tutto il perimetro pubblicato, debounce 550 ms, protezione dalle risposte obsolete, filtri del visitatore aggiuntivi rispetto a quelli obbligatori.
+- M5.5 REV03: iframe nascosto nel catalogo (Ctrl+D; Ctrl+Alt+D alternativa; Esc chiude). Endpoint embed distinto, capability separata, autorizzazione di una origine esatta per pubblicazione; disattivazione indipendente. Pannello normale invariato. Collegamento locale non stabile dopo riavvio; l'utente ha verificato che Google Sites rifiuta l'accesso da sito pubblico a loopback. Non rimuovere le protezioni del browser. Requisito Cloud: endpoint HTTPS stabile, collaudo degli iframe intermedi di Google Sites e autorizzazioni adeguate. La CSP non è autenticazione dei visitatori.
+
+### 3. Evidenze e decisioni aperte
+
+- Regressione 25/12 sulla copia ricostruita: 133 test Python PASS e 13 script JavaScript PASS; test con GAS simulato e DOM simulato. Non sono test sul PC del proprietario, né audit di sicurezza, né verifica di deploy pubblicati. Il test browser automatico embedded non era eseguibile nell'ambiente; blocco Google Sites su loopback osservato dal proprietario. L'utente ha accettato il comportamento Personal e chiuso la fase funzionale. Conservare separatamente il risultato del collaudo reale e delle verifiche di release.
+- Prossimo: checkpoint Personal con sorgenti riproducibili, trisincronia documentale del Builder, poi integrazione su ambiente Hetzner separato con parità completa di funzionalità, gestione multiutente e isolamento, migrazione volontaria Personal → Cloud, demo isolata con CRUD e viste temporanee. Distribuzione Personal Windows/Linux/Android (Apple esclusa), Cloud installabile PWA; packaging Android da progettare. Ridurre, minificare e offuscare GAS senza promettere segretezza al proprietario/editor. Nessun nuovo motore OAuth.
+- Conservare un solo patrimonio funzionale, non duplicare motori. Nessun hardcoding per foglio/colonna/progetto. Non includere chiavi, URL capability, codici recupero o dati reali nei documenti, GitHub o staging. Le prove distruttive usano dati sintetici.
+
+## CHECKPOINT STORICO — F56.M5.3 REV02 / PERSONAL NATIVO — 22/12/2026
 
 **Stato:** checkpoint di consolidamento, non rilascio del prodotto finale. L'utente ha giudicato ottimale la REV02 dopo il collaudo grafico. Restano affinamenti e un ciclo CRUD completo su dati di prova. Non modificare la produzione.
 

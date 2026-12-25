@@ -2,7 +2,15 @@
 
 Build reusable data management and consultation applications from Google Sheets URLs or exported spreadsheets.
 
-## Current checkpoint — 2026-12-22 (F56.M5.3 REV02 / Personal native schema)
+## Current checkpoint — 2026-12-25 (F56.M5.5 REV03 / Personal functional closure)
+
+- Personal functional acceptance reported by the owner: native onboarding, schema updates, dropdown utility, connection repair, saved views with dynamic preview, cross-app catalog, reserved view protection and recovery, read-only publications with dynamic filtering and sorting, optional hidden embed settings.
+- Reference regression: 133 Python tests and 13 JavaScript scripts passed on the reconstructed source tree with test doubles. Actual owner machine, deployed GAS and staging still require release verification. Google Sites embedding is blocked by the browser for local loopback; HTTPS Cloud embedding remains an acceptance requirement.
+- Source-only Personal baseline must be archived/verified separately. The Builder 3+3 checkpoint is documentation only; do not deploy Personal, update GAS or modify production in this step.
+- Next: functional parity on separate Hetzner Cloud staging; migration and tenant isolation; temporary demo sessions; Windows/Linux/Android Personal packaging, Cloud PWA, GAS minimization/obfuscation. Apple excluded. Google Apps Script remains the backend; Sheets API/OAuth replacement is excluded.
+- See [HANDOVER](HANDOVER.md), [technical manual](docs/MANUALE_TECNICO.md), [Personal user guide](docs/DJUNGO_PERSONAL_USER_GUIDE.md).
+
+## Historical checkpoint — 2026-12-22 (F56.M5.3 REV02 / Personal native schema)
 
 - **Builder:** last owner-verified Ubuntu/GitHub/Hetzner staging checkpoint was `9cf0fc5` (20 December: service active, HTTP 200). This new checkpoint adds a narrowly scoped shared Review change: presentation preferences for calculated fields, while preserving the protected technical ID. Verify the new commit and staging before claiming synchronization.
 - **Personal:** separate experimental desktop application in `~/Scrivania/djungo-test/djungo-f56-m5`, candidate F56.M5.3 REV02, accepted positively by the owner after the GUI refinements. Guided setup, independent local application registrations, draft recovery, authenticated native creation and schema update from Google Sheets; XLSX is no longer needed for these native flows.

@@ -3,7 +3,33 @@
 > Punto di ingresso ufficiale: [HANDOVER.md](../HANDOVER.md).
 > Per conoscere lo stato corrente, i test conclusi e il prossimo intervento, consultare sempre HANDOVER.md.
 
-## Stato corrente — 22/12/2026: F56.M5.3 REV02 / creazione e aggiornamento nativi
+## Stato corrente — 25/12/2026: F56.M5.5 REV03
+
+Baseline funzionale Personal approvata dal proprietario. Sorgente effettivo da riconciliare prima del rilascio, senza credenziali e dati. Builder centrale separato; checkpoint dei documenti, non deploy Personal. Il backend resta Google Apps Script in entrambe le modalità; esclusa sostituzione con Sheets API/OAuth.
+
+### Onboarding, utility e riconnessione
+
+Il modello GAS e manifest sono in `google/onboarding/`; health riporta F56.M5.2-REV04 anche con evoluzioni del modello. Verificare hash e deployment /exec separatamente. Il menu include normalizzazione, collegamento, verifica e utility indipendente menu da valori unici. Normalizzazione con backup del documento in Drive se mutato; utility facoltativa con anteprima/conferma senza alterare le intestazioni. Acquisizione nativa, confronto schema e revisione locale conservano le proprietà tecniche del foglio. Riconnessione usa la chiave e l'identità di sorgente verificate (`personal_recovery.py`); non ricrea l'app. Bozze (`personal_draft.py`, wizard) distinte da app registrate, scelta esplicita tra ripresa/nuova configurazione. Le credenziali non sono parte della documentazione.
+
+### Viste, interrogazione e catalogo
+
+`personal_saved_views.py` valida nome, colonne e larghezze, filtri (uguaglianza/contiene, enum coerenti), protezione e default. I metadati persistono per app. `personal_saved_views.js` gestisce selezione, ordinamento colonne, anteprima dei filtri in modifica, salvataggio/annullamento. I filtri sono AND; la query remota opera prima della paginazione. `personal_catalog.py` genera il catalogo raggruppato, `personal_catalog_search.js` ricerca e visibilità dinamiche. Cambio schema e sessione vanno validati lato server; non applicare query arbitrarie direttamente come SQL o codice.
+
+### Area riservata
+
+`personal_view_access.py` usa hash password PBKDF2-HMAC-SHA256 (600000 iterazioni) con salt, codice di recupero distinto verificato tramite digest; sessione locale con scadenza 30 minuti. Definizioni private non elencate quando l'area è chiusa. Reset distruttivo con conferma testuale e doppia conferma rimuove le viste riservate; non modifica i record. La riservatezza è per le definizioni delle viste: non restringe i dati Google o la vista completa. Non confondere stato globale sblocco/chiusura e attributo private della singola vista. Non esportare hash, codici, cookie o dati delle configurazioni.
+
+### Pubblicazioni interattive e iframe
+
+`personal_publications.py`: listener separato su 127.0.0.1, porta dinamica, token casuale, verifica della registrazione e scope SHA-256 su definizione, metadati e sorgente; revoca, stato stale e privacy ricontrollati anche dopo la richiesta dati. GET/HEAD in sola lettura; non espone API amministrative. `/present/<slug>/<token>` rifiuta l'incorporazione, `/embed/<slug>/<token>` usa un'altra capability attivabile solo esplicitamente. Gli endpoint amministrativi del catalogo verificano sessione, origine e conferma.
+
+`personal_publications_ui.js`: filtri f0, f1... e sort sono indici delle sole colonne esposte; server li traduce in intestazioni, compone con i filtri obbligatori e invoca GAS con sortField/sortDir prima della paginazione. Debounce 550 ms, AbortController e contatore di generazione limitano richieste e risposte obsolete. In caso di errore non presentare dati vecchi come risultati nuovi. Le risposte HTML sono no-store, nonce CSP per script e referrer-policy no-referrer. `personal_embedding_ui.js`: Ctrl+D/Ctrl+Alt+D e Esc; origine esatta HTTPS oppure HTTP loopback, senza percorso; CSP frame-ancestors limitata all'origine configurata. Cambio origine genera nuovo token; disattivazione revoca solo embedded. Il codice non autorizza ogni sito né crea un servizio Internet pubblico. Token URL = capability; CSP disciplina framing, non accesso diretto. Google Sites ha bloccato loopback nel collaudo reale; validare HTTPS Cloud e antenati intermedi senza abbassare protezioni.
+
+### Distribuzione, test e perimetro futuro
+
+133 test Python e 13 script Node PASS sulla copia ricostruita del 25/12 (GAS/DOM simulati). Test browser embedded automatico non disponibile. La versione installata e le singole versioni GAS remote richiedono verifica reale. Il manuale utente separato descrive soltanto i flussi disponibili e limiti. Per la prossima fase: staging Hetzner separato, parità funzionale, isolamento tenant, migrazione esplicita, sandbox demo temporanea; PWA Cloud e pacchetti Personal Windows/Linux/Android (Apple esclusa). Android richiede runtime/connettore compatibile, una PWA non porta automaticamente il processo Python locale. Riduzione/minificazione/offuscamento del GAS, non garanzia di segretezza all'editor/proprietario. Non sincronizzare runtime e credenziali nello staging Builder durante questo checkpoint documentale.
+
+## Stato storico — 22/12/2026: F56.M5.3 REV02 / creazione e aggiornamento nativi
 
 Personal M5 resta un'applicazione locale autonoma. Il Builder centrale mantiene il proprio ciclo Ubuntu → GitHub → Hetzner staging (ultimo checkpoint verificato dal proprietario `9cf0fc5`). La trisincronia corrente aggiorna i tre documenti e la correzione Review condivisa; non installa il runtime Personal su Hetzner. Consultare HANDOVER per evidenze e stato.
 
